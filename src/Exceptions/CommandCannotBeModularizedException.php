@@ -8,10 +8,10 @@ use Illuminate\Console\Command;
 
 final class CommandCannotBeModularizedException extends ModularCommandException
 {
-    public static function finalClass(string $commandClass, ?string $commandName = null): self
+    public static function unreadableSource(string $commandClass, ?string $commandName = null): self
     {
         return new self(sprintf(
-            'Cannot modularize %s: class [%s] is declared final and cannot be extended.',
+            'Cannot modularize %s: final class [%s] has no readable source file.',
             self::formatTarget($commandName, $commandClass),
             $commandClass,
         ));

@@ -29,10 +29,15 @@ final readonly class WrapperClassGenerator
         'Illuminate\\Console\\Attributes\\',
     ];
 
+    private FinalCommandCloner $cloner;
+
     public function __construct(
         private Filesystem $files,
         private string $cacheDirectory,
-    ) {}
+        ?FinalCommandCloner $cloner = null,
+    ) {
+        $this->cloner = $cloner ?? new FinalCommandCloner($files);
+    }
 
     /**
      * @param  class-string  $commandClass
@@ -44,10 +49,6 @@ final readonly class WrapperClassGenerator
 
         if ($reflection->isAnonymous()) {
             throw CommandCannotBeModularizedException::anonymous($commandClass, $commandName);
-        }
-
-        if ($reflection->isFinal()) {
-            throw CommandCannotBeModularizedException::finalClass($commandClass, $commandName);
         }
 
         if (! $reflection->isSubclassOf(Command::class)) {
@@ -70,12 +71,16 @@ final readonly class WrapperClassGenerator
             return $wrapperClass;
         }
 
+        $parentReflection = $reflection->isFinal()
+            ? new ReflectionClass($this->cloner->clone($reflection, $this->cacheDirectory, $hash, $commandName))
+            : $reflection;
+
         $filePath = rtrim($this->cacheDirectory, '/').'/'.$shortClass.'.php';
 
         $this->files->ensureDirectoryExists($this->cacheDirectory);
 
         if (! $this->files->exists($filePath)) {
-            $code = $this->renderClass($shortClass, $reflection, $traitClass);
+            $code = $this->renderClass($shortClass, $parentReflection, $traitClass, $reflection);
             $this->files->replace($filePath, $code);
         }
 
@@ -85,19 +90,22 @@ final readonly class WrapperClassGenerator
     }
 
     /**
-     * @param  ReflectionClass<object>  $reflection
+     * @param  ReflectionClass<object>  $parentReflection
      * @param  class-string  $traitClass
+     * @param  ReflectionClass<object>  $attributeSource
      */
     private function renderClass(
         string $shortClass,
-        ReflectionClass $reflection,
+        ReflectionClass $parentReflection,
         string $traitClass,
+        ReflectionClass $attributeSource,
     ): string {
-        $parent = '\\'.ltrim($reflection->getName(), '\\');
+        $parent = '\\'.ltrim($parentReflection->getName(), '\\');
         $trait = '\\'.ltrim($traitClass, '\\');
         $namespace = self::GENERATED_NAMESPACE;
-        $attributes = $this->renderAttributes($reflection);
-        [$aliases, $shims] = $this->renderCompatibilityShims($reflection, $traitClass);
+        $attributes = $this->renderAttributes($attributeSource);
+        $readonly = $parentReflection->isReadOnly() ? 'readonly ' : '';
+        [$aliases, $shims] = $this->renderCompatibilityShims($parentReflection, $traitClass);
 
         if ($aliases === []) {
             $useStatement = "    use {$trait};";
@@ -117,7 +125,7 @@ final readonly class WrapperClassGenerator
 
             namespace {$namespace};
 
-            {$attributes}class {$shortClass} extends {$parent}
+            {$attributes}{$readonly}class {$shortClass} extends {$parent}
             {
             {$body}
             }
