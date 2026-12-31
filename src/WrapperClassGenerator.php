@@ -1,0 +1,300 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Konanyhin\ModularCommands;
+
+use Illuminate\Console\Command;
+use Illuminate\Console\GeneratorCommand;
+use Illuminate\Filesystem\Filesystem;
+use InterNACHI\Modularize\Modularize;
+use InterNACHI\Modularize\ModularizeGeneratorCommand;
+use Konanyhin\ModularCommands\Exceptions\CommandCannotBeModularizedException;
+use ReflectionAttribute;
+use ReflectionClass;
+use ReflectionIntersectionType;
+use ReflectionMethod;
+use ReflectionNamedType;
+use ReflectionParameter;
+use ReflectionType;
+use ReflectionUnionType;
+
+final readonly class WrapperClassGenerator
+{
+    private const string GENERATED_NAMESPACE = 'Konanyhin\\ModularCommands\\Generated';
+
+    /** @var array<int, string> */
+    private const array ATTRIBUTE_PREFIXES = [
+        'Symfony\\Component\\Console\\Attribute\\',
+        'Illuminate\\Console\\Attributes\\',
+    ];
+
+    public function __construct(
+        private Filesystem $files,
+        private string $cacheDirectory,
+    ) {}
+
+    /**
+     * @param  class-string  $commandClass
+     * @return class-string<Command>
+     */
+    public function generate(string $commandClass, ?string $commandName = null): string
+    {
+        $reflection = new ReflectionClass($commandClass);
+
+        if ($reflection->isAnonymous()) {
+            throw CommandCannotBeModularizedException::anonymous($commandClass, $commandName);
+        }
+
+        if ($reflection->isFinal()) {
+            throw CommandCannotBeModularizedException::finalClass($commandClass, $commandName);
+        }
+
+        if (! $reflection->isSubclassOf(Command::class)) {
+            throw CommandCannotBeModularizedException::notLaravelCommand($commandClass, $commandName);
+        }
+
+        $traitClass = $reflection->isSubclassOf(GeneratorCommand::class)
+            ? ModularizeGeneratorCommand::class
+            : Modularize::class;
+
+        $fileName = $reflection->getFileName();
+        $mtime = $fileName !== false && file_exists($fileName) ? (string) filemtime($fileName) : '';
+        $hash = substr(hash('sha256', $commandClass.'|'.$traitClass.'|'.$mtime), 0, 16);
+
+        $shortClass = 'Modularized_'.$hash;
+        /** @var class-string<Command> $wrapperClass */
+        $wrapperClass = self::GENERATED_NAMESPACE.'\\'.$shortClass;
+
+        if (class_exists($wrapperClass, false)) {
+            return $wrapperClass;
+        }
+
+        $filePath = rtrim($this->cacheDirectory, '/').'/'.$shortClass.'.php';
+
+        $this->files->ensureDirectoryExists($this->cacheDirectory);
+
+        if (! $this->files->exists($filePath)) {
+            $code = $this->renderClass($shortClass, $reflection, $traitClass);
+            $this->files->replace($filePath, $code);
+        }
+
+        require_once $filePath;
+
+        return $wrapperClass;
+    }
+
+    /**
+     * @param  ReflectionClass<object>  $reflection
+     * @param  class-string  $traitClass
+     */
+    private function renderClass(
+        string $shortClass,
+        ReflectionClass $reflection,
+        string $traitClass,
+    ): string {
+        $parent = '\\'.ltrim($reflection->getName(), '\\');
+        $trait = '\\'.ltrim($traitClass, '\\');
+        $namespace = self::GENERATED_NAMESPACE;
+        $attributes = $this->renderAttributes($reflection);
+        [$aliases, $shims] = $this->renderCompatibilityShims($reflection, $traitClass);
+
+        if ($aliases === []) {
+            $useStatement = "    use {$trait};";
+        } else {
+            $aliasBlock = implode("\n", array_map(static fn (string $line): string => '        '.$line, $aliases));
+            $useStatement = "    use {$trait} {\n{$aliasBlock}\n    }";
+        }
+
+        $body = $shims === []
+            ? $useStatement
+            : $useStatement."\n\n".implode("\n\n", $shims);
+
+        return <<<PHP
+            <?php
+
+            declare(strict_types=1);
+
+            namespace {$namespace};
+
+            {$attributes}class {$shortClass} extends {$parent}
+            {
+            {$body}
+            }
+
+            PHP;
+    }
+
+    /**
+     * @param  ReflectionClass<object>  $parentReflection
+     * @param  class-string  $traitClass
+     * @return array{0: list<string>, 1: list<string>}
+     */
+    private function renderCompatibilityShims(ReflectionClass $parentReflection, string $traitClass): array
+    {
+        $aliases = [];
+        $shims = [];
+        $traitReflection = new ReflectionClass($traitClass);
+
+        foreach ($traitReflection->getMethods() as $traitMethod) {
+            $methodName = $traitMethod->getName();
+
+            if (! $parentReflection->hasMethod($methodName)) {
+                continue;
+            }
+
+            $parentMethod = $parentReflection->getMethod($methodName);
+
+            if (! $this->needsCompatibilityShim($parentMethod, $traitMethod)) {
+                continue;
+            }
+
+            $aliasName = '__modularize_'.$methodName;
+            $aliases[] = sprintf('%s as private %s;', $methodName, $aliasName);
+            $shims[] = $this->renderShimMethod($parentMethod, $traitMethod, $aliasName);
+        }
+
+        return [$aliases, $shims];
+    }
+
+    private function needsCompatibilityShim(ReflectionMethod $parentMethod, ReflectionMethod $traitMethod): bool
+    {
+        if ($parentMethod->hasReturnType() && ! $traitMethod->hasReturnType()) {
+            return true;
+        }
+
+        return $parentMethod->isPublic() && ! $traitMethod->isPublic();
+    }
+
+    private function renderShimMethod(
+        ReflectionMethod $parentMethod,
+        ReflectionMethod $traitMethod,
+        string $aliasName,
+    ): string {
+        $visibility = $parentMethod->isPublic() ? 'public' : 'protected';
+        $params = implode(', ', array_map(
+            $this->renderParameter(...),
+            $traitMethod->getParameters(),
+        ));
+        $args = implode(', ', array_map(
+            static fn (ReflectionParameter $parameter): string => ($parameter->isVariadic() ? '...' : '').'$'.$parameter->getName(),
+            $traitMethod->getParameters(),
+        ));
+
+        $returnType = $parentMethod->getReturnType();
+        $returnSignature = $returnType instanceof ReflectionType ? ': '.$this->renderType($returnType) : '';
+        $isVoid = $returnType instanceof ReflectionNamedType && $returnType->getName() === 'void';
+        $invocation = sprintf('$this->%s(%s)', $aliasName, $args);
+        $statement = $isVoid ? $invocation.';' : 'return '.$invocation.';';
+
+        return <<<PHP
+                {$visibility} function {$parentMethod->getName()}({$params}){$returnSignature}
+                {
+                    {$statement}
+                }
+            PHP;
+    }
+
+    private function renderParameter(ReflectionParameter $parameter): string
+    {
+        $parts = [];
+
+        $type = $parameter->getType();
+
+        if ($type instanceof ReflectionType) {
+            $parts[] = $this->renderType($type);
+        }
+
+        $prefix = ($parameter->isPassedByReference() ? '&' : '').($parameter->isVariadic() ? '...' : '');
+        $declaration = $prefix.'$'.$parameter->getName();
+
+        if ($parameter->isDefaultValueAvailable()) {
+            $declaration .= ' = '.var_export($parameter->getDefaultValue(), true);
+        }
+
+        $parts[] = $declaration;
+
+        return implode(' ', $parts);
+    }
+
+    private function renderType(ReflectionType $type): string
+    {
+        if ($type instanceof ReflectionNamedType) {
+            $name = $type->isBuiltin() || in_array($type->getName(), ['self', 'static', 'parent'], true)
+                ? $type->getName()
+                : '\\'.$type->getName();
+
+            if ($type->allowsNull() && ! in_array($name, ['mixed', 'null'], true)) {
+                return '?'.$name;
+            }
+
+            return $name;
+        }
+
+        if ($type instanceof ReflectionUnionType) {
+            return implode('|', array_map(
+                $this->renderType(...),
+                $type->getTypes(),
+            ));
+        }
+
+        if ($type instanceof ReflectionIntersectionType) {
+            return implode('&', array_map(
+                $this->renderType(...),
+                $type->getTypes(),
+            ));
+        }
+
+        return 'mixed';
+    }
+
+    /**
+     * @param  ReflectionClass<object>  $reflection
+     */
+    private function renderAttributes(ReflectionClass $reflection): string
+    {
+        $lines = [];
+
+        foreach ($reflection->getAttributes() as $attribute) {
+            if (! $this->shouldCopyAttribute($attribute)) {
+                continue;
+            }
+
+            $arguments = $this->renderAttributeArguments($attribute->getArguments());
+            $lines[] = sprintf('#[\\%s(%s)]', ltrim($attribute->getName(), '\\'), $arguments);
+        }
+
+        return $lines === [] ? '' : implode("\n", $lines)."\n";
+    }
+
+    /**
+     * @param  ReflectionAttribute<object>  $attribute
+     */
+    private function shouldCopyAttribute(ReflectionAttribute $attribute): bool
+    {
+        $name = $attribute->getName();
+
+        foreach (self::ATTRIBUTE_PREFIXES as $prefix) {
+            if (str_starts_with($name, $prefix)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  array<int|string, mixed>  $arguments
+     */
+    private function renderAttributeArguments(array $arguments): string
+    {
+        $parts = [];
+
+        foreach ($arguments as $key => $value) {
+            $exported = var_export($value, true);
+            $parts[] = is_string($key) ? sprintf('%s: %s', $key, $exported) : $exported;
+        }
+
+        return implode(', ', $parts);
+    }
+}

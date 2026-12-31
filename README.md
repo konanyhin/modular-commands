@@ -4,8 +4,6 @@ Make **any third-party Artisan command** aware of [`internachi/modular`](https:/
 
 It wraps vendor commands with the traits from [`internachi/modularize`](https://github.com/InterNACHI/modularize). After wrapping, `php artisan make:data UserData --module=billing` writes `app-modules/billing/src/Data/UserData.php` with the module namespace.
 
-> **Status:** work in progress. The public API is described below and is being built through PRs.
-
 ## Requirements
 
 - PHP 8.3+

@@ -1,0 +1,34 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Konanyhin\ModularCommands\Tests\Fixtures;
+
+use Illuminate\Support\ServiceProvider;
+use Konanyhin\ModularCommands\Tests\Fixtures\Commands\AlreadyModularCommand;
+use Konanyhin\ModularCommands\Tests\Fixtures\Commands\ConflictingModuleOptionCommand;
+use Konanyhin\ModularCommands\Tests\Fixtures\Commands\FinalVendorCommand;
+use Konanyhin\ModularCommands\Tests\Fixtures\Commands\MakeGadgetCommand;
+use Konanyhin\ModularCommands\Tests\Fixtures\Commands\MakeInjectedWidgetCommand;
+use Konanyhin\ModularCommands\Tests\Fixtures\Commands\MakeLazyWidgetCommand;
+use Konanyhin\ModularCommands\Tests\Fixtures\Commands\MakeWidgetCommand;
+use Konanyhin\ModularCommands\Tests\Fixtures\Commands\PlainVendorCommand;
+use Konanyhin\ModularCommands\Tests\Fixtures\Commands\RawSymfonyCommand;
+
+final class FixtureCommandsServiceProvider extends ServiceProvider
+{
+    public function boot(): void
+    {
+        $this->commands([
+            MakeWidgetCommand::class,
+            MakeGadgetCommand::class,
+            MakeLazyWidgetCommand::class,
+            MakeInjectedWidgetCommand::class,
+            PlainVendorCommand::class,
+            FinalVendorCommand::class,
+            ConflictingModuleOptionCommand::class,
+            AlreadyModularCommand::class,
+            RawSymfonyCommand::class,
+        ]);
+    }
+}
