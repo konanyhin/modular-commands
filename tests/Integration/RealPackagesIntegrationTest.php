@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Foundation\Auth\User;
-use Konanyhin\ModularCommands\Exceptions\CommandCannotBeModularizedException;
 use Konanyhin\ModularCommands\Facades\ModularCommand;
 
 // 1. spatie/laravel-data
@@ -319,21 +318,33 @@ it('modularizes rappasoft/laravel-livewire-tables make:datatable', function (): 
 });
 
 // 19. worksome/request-factories (real-world final command)
-it('rejects worksome/request-factories make:request-factory because it is declared final', function (): void {
+it('modularizes worksome/request-factories make:request-factory even though it is declared final', function (): void {
     // Arrange
+    $this->createTestModule('billing', 'Modules\\Billing\\');
     ModularCommand::register('make:request-factory');
 
-    // Act & Assert
-    expect(fn () => $this->app->make(Kernel::class)->all())
-        ->toThrow(CommandCannotBeModularizedException::class, 'make:request-factory');
+    // Act
+    $command = $this->app->make(Kernel::class)->all()['make:request-factory'];
+
+    // Assert
+    expect($command->getDefinition()->hasOption('module'))->toBeTrue();
 });
 
 // 20. wendelladriel/laravel-validated-dto (real-world final command)
-it('rejects wendelladriel/laravel-validated-dto make:dto because it is declared final', function (): void {
+it('modularizes wendelladriel/laravel-validated-dto make:dto even though it is declared final', function (): void {
     // Arrange
+    $modulePath = $this->createTestModule('billing', 'Modules\\Billing\\');
     ModularCommand::register('make:dto');
 
-    // Act & Assert
-    expect(fn () => $this->app->make(Kernel::class)->all())
-        ->toThrow(CommandCannotBeModularizedException::class, 'make:dto');
+    // Act
+    $this->artisan('make:dto', [
+        'name' => 'InvoiceDTO',
+        '--module' => 'billing',
+    ])->assertSuccessful();
+
+    // Assert
+    $expectedPath = $modulePath.'/src/DTOsInvoiceDTO.php';
+    expect(file_exists($expectedPath))->toBeTrue()
+        ->and(file_get_contents($expectedPath))->toContain('namespace Modules\\Billing;')
+        ->and(file_get_contents($expectedPath))->toContain('class InvoiceDTO');
 });

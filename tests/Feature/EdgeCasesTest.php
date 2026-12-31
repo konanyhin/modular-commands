@@ -18,13 +18,17 @@ it('throws CommandNotFoundException at Artisan start when a registered command d
         ->toThrow(CommandNotFoundException::class, 'make:nonexistent-command');
 });
 
-it('throws CommandCannotBeModularizedException when a registered command class is final', function (): void {
+it('modularizes a final command class by adding the --module option', function (): void {
     // Arrange
+    $this->createTestModule('billing', 'Modules\\Billing\\');
     ModularCommand::register('vendor:final');
 
-    // Act & Assert
-    expect(fn () => $this->app->make(Kernel::class)->all())
-        ->toThrow(CommandCannotBeModularizedException::class, 'vendor:final');
+    // Act
+    $this->artisan('vendor:final', ['--module' => 'billing'])->assertSuccessful();
+
+    // Assert
+    $command = $this->app->make(Kernel::class)->all()['vendor:final'];
+    expect($command->getDefinition()->hasOption('module'))->toBeTrue();
 });
 
 it('throws CommandCannotBeModularizedException when a registered command is not a Laravel Command', function (): void {
