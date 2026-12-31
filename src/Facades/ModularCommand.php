@@ -1,0 +1,24 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Konanyhin\ModularCommands\Facades;
+
+use Illuminate\Support\Facades\Facade;
+use Konanyhin\ModularCommands\ModularCommandRegistry;
+
+/**
+ * @method static ModularCommandRegistry register(string|array<int, string> $commands)
+ * @method static list<string> all()
+ * @method static bool has(string $command)
+ * @method static void clear()
+ *
+ * @see ModularCommandRegistry
+ */
+final class ModularCommand extends Facade
+{
+    protected static function getFacadeAccessor(): string
+    {
+        return ModularCommandRegistry::class;
+    }
+}
