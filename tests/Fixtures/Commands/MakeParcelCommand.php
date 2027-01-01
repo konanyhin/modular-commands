@@ -10,6 +10,7 @@ use Symfony\Component\Console\Input\InputOption;
 
 /**
  * Has the --test option of Laravel, and calls make:widget in the way that --nested names.
+ * Like the transformer generator of flugger/laravel-responder, it can also create a model by its full name.
  */
 class MakeParcelCommand extends GeneratorCommand
 {
@@ -27,6 +28,7 @@ class MakeParcelCommand extends GeneratorCommand
             'silent' => $this->callSilent('make:widget', ['name' => 'Nested']),
             'silently' => $this->callSilently('make:widget', ['name' => 'Nested']),
             'class' => $this->call(MakeWidgetCommand::class, ['name' => 'Nested']),
+            'model' => $this->call('make:model', ['name' => $this->laravel->getNamespace().'Models\Ticket']),
             default => null,
         };
     }
@@ -41,7 +43,7 @@ class MakeParcelCommand extends GeneratorCommand
      */
     protected function getOptions(): array
     {
-        return [['nested', null, InputOption::VALUE_REQUIRED, 'How to call make:widget']];
+        return [['nested', null, InputOption::VALUE_REQUIRED, 'How to call make:widget, or "model" to call make:model']];
     }
 
     protected function getStub(): string

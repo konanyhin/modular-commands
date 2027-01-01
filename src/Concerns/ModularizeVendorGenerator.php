@@ -190,6 +190,13 @@ trait ModularizeVendorGenerator
             $command = $registered;
         }
 
+        $config = $this->module();
+
+        // Generators such as the transformer of flugger/laravel-responder create a model by its full name.
+        if ($config instanceof ModuleConfig && is_string($arguments['name'] ?? null)) {
+            $arguments['name'] = $this->references($config)->toModule($arguments['name']);
+        }
+
         return [$command, [...$arguments, '--module' => $module]];
     }
 
