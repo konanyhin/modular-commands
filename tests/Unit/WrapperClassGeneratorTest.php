@@ -6,8 +6,10 @@ use Illuminate\Console\Command;
 use Illuminate\Filesystem\Filesystem;
 use InterNACHI\Modularize\Modularize;
 use InterNACHI\Modularize\ModularizeGeneratorCommand;
+use Konanyhin\ModularCommands\Concerns\ModularizeVendorGenerator;
 use Konanyhin\ModularCommands\Exceptions\CommandCannotBeModularizedException;
 use Konanyhin\ModularCommands\Tests\Fixtures\Commands\FinalVendorCommand;
+use Konanyhin\ModularCommands\Tests\Fixtures\Commands\MakeBadgeCommand;
 use Konanyhin\ModularCommands\Tests\Fixtures\Commands\MakeFinalWidgetCommand;
 use Konanyhin\ModularCommands\Tests\Fixtures\Commands\MakeLazyWidgetCommand;
 use Konanyhin\ModularCommands\Tests\Fixtures\Commands\MakeWidgetCommand;
@@ -142,4 +144,21 @@ it('throws when generating a wrapper for a non-Laravel Symfony command', functio
     // Act & Assert
     expect(fn (): string => $generator->generate(RawSymfonyCommand::class))
         ->toThrow(CommandCannotBeModularizedException::class, Command::class);
+});
+
+it('does not load a wrapper that version 0.1.0 of this package cached', function (): void {
+    // Arrange
+    $cacheDir = $this->app->storagePath('framework/cache/modular-commands-upgrade');
+    $this->trackPathForCleanup($cacheDir);
+    $mtime = filemtime((string) (new ReflectionClass(MakeBadgeCommand::class))->getFileName());
+    $hash = substr(hash('sha256', MakeBadgeCommand::class.'|'.ModularizeVendorGenerator::class.'|'.$mtime), 0, 16);
+    $files = new Filesystem;
+    $files->ensureDirectoryExists($cacheDir);
+    $files->put("{$cacheDir}/Modularized_{$hash}.php", "<?php throw new RuntimeException('The old wrapper was loaded.');");
+
+    // Act
+    $wrapperClass = (new WrapperClassGenerator($files, $cacheDir))->generate(MakeBadgeCommand::class);
+
+    // Assert
+    expect(is_subclass_of($wrapperClass, MakeBadgeCommand::class))->toBeTrue();
 });
