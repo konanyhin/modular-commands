@@ -8,7 +8,19 @@ use InvalidArgumentException;
 
 final class ModularCommandRegistry
 {
-    /** @var array<string, true> */
+    /** @var list<string> */
+    private const array LARAVEL_DEFAULTS = [
+        'make:class',
+        'make:config',
+        'make:enum',
+        'make:interface',
+        'make:job-middleware',
+        'make:scope',
+        'make:trait',
+        'make:view',
+    ];
+
+    /** @var array<string, bool> name => whether the command is expected to exist */
     private array $commands = [];
 
     private bool $strict = false;
@@ -28,6 +40,19 @@ final class ModularCommandRegistry
             }
 
             $this->commands[$normalized] = true;
+        }
+
+        return $this;
+    }
+
+    /**
+     * Registers the generators of Laravel that internachi/modular does not cover.
+     * Older Laravel versions lack some of them, so a missing one is never reported.
+     */
+    public function registerLaravelDefaults(): self
+    {
+        foreach (self::LARAVEL_DEFAULTS as $name) {
+            $this->commands[$name] ??= false;
         }
 
         return $this;
@@ -59,6 +84,14 @@ final class ModularCommandRegistry
     public function has(string $command): bool
     {
         return isset($this->commands[trim($command)]);
+    }
+
+    /**
+     * Whether a command was registered by name, and not only as one of the Laravel defaults.
+     */
+    public function isExpected(string $command): bool
+    {
+        return $this->commands[trim($command)] ?? false;
     }
 
     public function clear(): void

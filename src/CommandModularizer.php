@@ -98,6 +98,10 @@ final readonly class CommandModularizer
      */
     private function handleMissingCommand(string $commandName): void
     {
+        if (! $this->registry->isExpected($commandName)) {
+            return;
+        }
+
         $exception = CommandNotFoundException::forCommand($commandName);
 
         if ($this->registry->isStrict()) {

@@ -50,14 +50,13 @@ When a generator calls another generator that has no `--module` option, the nest
 
 ### Laravel's own generators
 
-`internachi/modular` covers most `make:*` commands. Register the remaining ones yourself:
+`internachi/modular` covers most `make:*` commands. Register the remaining ones with one call:
 
 ```php
-ModularCommand::register([
-    'make:class', 'make:enum', 'make:interface', 'make:trait',
-    'make:scope', 'make:job-middleware', 'make:view', 'make:config',
-]);
+ModularCommand::registerLaravelDefaults()->register('make:data');
 ```
+
+This adds `make:class`, `make:config`, `make:enum`, `make:interface`, `make:job-middleware`, `make:scope`, `make:trait` and `make:view`. Those that your Laravel version does not have are ignored, also in strict mode.
 
 ### Missing commands
 

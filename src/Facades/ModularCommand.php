@@ -9,10 +9,12 @@ use Konanyhin\ModularCommands\ModularCommandRegistry;
 
 /**
  * @method static ModularCommandRegistry register(string|array<int, string> $commands)
+ * @method static ModularCommandRegistry registerLaravelDefaults()
  * @method static ModularCommandRegistry strict(bool $strict = true)
  * @method static bool isStrict()
  * @method static list<string> all()
  * @method static bool has(string $command)
+ * @method static bool isExpected(string $command)
  * @method static void clear()
  *
  * @see ModularCommandRegistry
