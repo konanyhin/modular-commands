@@ -61,7 +61,7 @@ final readonly class WrapperClassGenerator
 
         $fileName = $reflection->getFileName();
         $mtime = $fileName !== false && file_exists($fileName) ? (string) filemtime($fileName) : '';
-        $hash = substr(hash('sha256', $commandClass.'|'.$traitClass.'|'.$mtime), 0, 16);
+        $hash = substr(hash('sha256', $commandClass.'|'.$traitClass.'|'.$mtime.'|'.$this->fingerprint($traitClass)), 0, 16);
 
         $shortClass = 'Modularized_'.$hash;
         /** @var class-string<Command> $wrapperClass */
@@ -87,6 +87,23 @@ final readonly class WrapperClassGenerator
         require_once $filePath;
 
         return $wrapperClass;
+    }
+
+    /**
+     * The cached classes outlive an update of this package or of internachi/modularize. They must be generated
+     * again when the code they are made from changes, or PHP stops with an incompatible declaration.
+     *
+     * @param  class-string  $traitClass
+     */
+    private function fingerprint(string $traitClass): string
+    {
+        /** @var list<class-string> $classes */
+        $classes = [self::class, $traitClass, ...array_values(class_uses_recursive($traitClass))];
+
+        return implode('|', array_map(
+            static fn (string $class): string => (string) hash_file('xxh128', (string) (new ReflectionClass($class))->getFileName()),
+            $classes,
+        ));
     }
 
     /**

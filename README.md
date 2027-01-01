@@ -74,6 +74,18 @@ A module has the same layout as the app:
 
 Some generators run another one, for example to create a test as well. Register both to put all files in the module. If the second one has no `--module` option, it writes to the app and prints a warning.
 
+### Generators that also create a view
+
+The view goes to the module too, and the generated class refers to it as `billing::...`. This works for generators that name their view in a `getView()` method, like Laravel's own `make:component`. For others, such as `make:widget` of `arrilot/laravel-widgets`, the view stays in the app. The class still finds it there.
+
+### Generators that import a model
+
+Some generators build the name of a model themselves, so the class in the module imports `App\Models\Invoice`. Check their options for a way to change it. For `datatables:make` of `yajra/laravel-datatables-buttons`, it is `--model-namespace`:
+
+```bash
+php artisan datatables:make Invoice --module=billing --model-namespace='Modules\Billing\Models'
+```
+
 ### Commands that are not generators
 
 Files are redirected only for commands that extend Laravel's `GeneratorCommand`. Any other command accepts `--module` and gets the `module()` method of [`internachi/modularize`](https://github.com/InterNACHI/modularize#usage), but the option has no effect unless the command uses it. If the command ignores it, you get a warning:

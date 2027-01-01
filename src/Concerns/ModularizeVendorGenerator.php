@@ -81,6 +81,52 @@ trait ModularizeVendorGenerator
     }
 
     /**
+     * @param  string  $name
+     */
+    protected function buildClass($name)
+    {
+        $class = parent::buildClass($name);
+        $module = $this->module();
+        $view = $this->generatedView();
+
+        if (! $module instanceof ModuleConfig || $view === null) {
+            return $class;
+        }
+
+        return str_replace(
+            ["'{$view}'", "\"{$view}\""],
+            ["'{$module->name}::{$view}'", "\"{$module->name}::{$view}\""],
+            $class,
+        );
+    }
+
+    /**
+     * Moves the view only when its name is known: the generated class must refer to it by its module name.
+     *
+     * @param  string  $path
+     */
+    protected function viewPath($path = '')
+    {
+        $module = $this->module();
+
+        if (! $module instanceof ModuleConfig || $this->generatedView() === null) {
+            return parent::viewPath($path);
+        }
+
+        return $module->path('resources/views/'.$path);
+    }
+
+    /**
+     * Generators that also create a view name it in getView(), like Laravel's make:component.
+     */
+    private function generatedView(): ?string
+    {
+        $view = method_exists($this, 'getView') ? $this->getView() : null;
+
+        return is_string($view) ? $view : null;
+    }
+
+    /**
      * Vendor getPath() implementations expect a class in their own root namespace, so give them one.
      */
     private function toApplicationClass(string $name, ModuleConfig $module): string

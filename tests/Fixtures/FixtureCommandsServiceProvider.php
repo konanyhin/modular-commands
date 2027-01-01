@@ -8,6 +8,8 @@ use Illuminate\Support\ServiceProvider;
 use Konanyhin\ModularCommands\Tests\Fixtures\Commands\AlreadyModularCommand;
 use Konanyhin\ModularCommands\Tests\Fixtures\Commands\ConflictingModuleOptionCommand;
 use Konanyhin\ModularCommands\Tests\Fixtures\Commands\FinalVendorCommand;
+use Konanyhin\ModularCommands\Tests\Fixtures\Commands\MakeBadgeCommand;
+use Konanyhin\ModularCommands\Tests\Fixtures\Commands\MakeCardCommand;
 use Konanyhin\ModularCommands\Tests\Fixtures\Commands\MakeFinalWidgetCommand;
 use Konanyhin\ModularCommands\Tests\Fixtures\Commands\MakeGadgetCommand;
 use Konanyhin\ModularCommands\Tests\Fixtures\Commands\MakeInjectedWidgetCommand;
@@ -23,6 +25,8 @@ final class FixtureCommandsServiceProvider extends ServiceProvider
     {
         $this->commands([
             MakeWidgetCommand::class,
+            MakeBadgeCommand::class,
+            MakeCardCommand::class,
             MakeFinalWidgetCommand::class,
             MakeGadgetCommand::class,
             MakeLazyWidgetCommand::class,
