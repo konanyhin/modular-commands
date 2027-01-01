@@ -71,3 +71,17 @@ it('does not warn when a plain vendor command runs without --module', function (
     // Assert
     $pending->doesntExpectOutputToContain('does not support --module')->assertSuccessful();
 });
+
+it('keeps the stubs of a command that finds them from the file of its own class', function (array $options): void {
+    // Arrange
+    ModularCommand::register('vendor:stub');
+
+    // Act
+    $pending = $this->artisan('vendor:stub', $options);
+
+    // Assert
+    $pending->expectsOutputToContain('final class {{ class }}')->assertSuccessful();
+})->with([
+    'without --module' => [[]],
+    'with --module' => [['--module' => 'billing']],
+]);

@@ -18,6 +18,7 @@ use Konanyhin\ModularCommands\Tests\Fixtures\Commands\MakeProbeCommand;
 use Konanyhin\ModularCommands\Tests\Fixtures\Commands\MakeWidgetCommand;
 use Konanyhin\ModularCommands\Tests\Fixtures\Commands\PlainVendorCommand;
 use Konanyhin\ModularCommands\Tests\Fixtures\Commands\RawSymfonyCommand;
+use Konanyhin\ModularCommands\Tests\Fixtures\Commands\StubNextToClassCommand;
 
 final class FixtureCommandsServiceProvider extends ServiceProvider
 {
@@ -37,6 +38,7 @@ final class FixtureCommandsServiceProvider extends ServiceProvider
             ConflictingModuleOptionCommand::class,
             AlreadyModularCommand::class,
             RawSymfonyCommand::class,
+            StubNextToClassCommand::class,
         ]);
     }
 }
