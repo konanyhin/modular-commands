@@ -9,7 +9,9 @@ use Illuminate\Console\Application as Artisan;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Foundation\Application;
 use InterNACHI\Modularize\Modularize;
+use Konanyhin\ModularCommands\Exceptions\CacheNotWritableException;
 use Konanyhin\ModularCommands\Exceptions\CommandNotFoundException;
+use Konanyhin\ModularCommands\Exceptions\ModularCommandException;
 use Konanyhin\ModularCommands\Exceptions\ModuleOptionConflictException;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Console\Command\Command as SymfonyCommand;
@@ -32,8 +34,13 @@ final readonly class CommandModularizer
 
         $commandMap = $this->readCommandMap($artisan);
 
-        foreach ($commandNames as $commandName) {
-            $this->modularizeOne($artisan, $commandName, $commandMap);
+        try {
+            foreach ($commandNames as $commandName) {
+                $this->modularizeOne($artisan, $commandName, $commandMap);
+            }
+        } catch (CacheNotWritableException $cacheNotWritableException) {
+            // The commands still work without --module, so Artisan must not stop, for example on a read-only server.
+            $this->report($cacheNotWritableException);
         }
     }
 
@@ -94,7 +101,6 @@ final readonly class CommandModularizer
 
     /**
      * A missing command is expected when its package is a dev dependency, so it must not break Artisan.
-     * Only the local environment logs it, because that is where a typo can be told apart and fixed.
      */
     private function handleMissingCommand(string $commandName): void
     {
@@ -102,8 +108,14 @@ final readonly class CommandModularizer
             return;
         }
 
-        $exception = CommandNotFoundException::forCommand($commandName);
+        $this->report(CommandNotFoundException::forCommand($commandName));
+    }
 
+    /**
+     * Only the local environment logs it, because that is where the cause can be found and fixed.
+     */
+    private function report(ModularCommandException $exception): void
+    {
         if ($this->registry->isStrict()) {
             throw $exception;
         }

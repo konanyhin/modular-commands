@@ -74,17 +74,22 @@ A module has the same layout as the app:
 
 Some generators run another one, for example to create a test as well. Register both to put all files in the module. If the second one has no `--module` option, it writes to the app and prints a warning.
 
+The `--test`, `--pest` and `--phpunit` options of a generator put the test in the module as well. A few generators write their test themselves, such as `lighthouse:query` of `nuwave/lighthouse`. That test stays in the app.
+
 ### Generators that also create a view
 
 The view goes to the module too, and the generated class refers to it as `billing::...`. This works for generators that name their view in a `getView()` method, like Laravel's own `make:component`. For others, such as `make:widget` of `arrilot/laravel-widgets`, the view stays in the app. The class still finds it there.
 
-### Generators that import a model
+### Generators that refer to classes of your app
 
-Some generators build the name of a model themselves, so the class in the module imports `App\Models\Invoice`. Check their options for a way to change it. For `datatables:make` of `yajra/laravel-datatables-buttons`, it is `--model-namespace`:
+Some generators write names such as `App\Models\Invoice` into the class they create. With `--module`, such a name is changed to the class of the module, like `Modules\Billing\Models\Invoice`. It stays as it is when only your app has the class, which is common for `App\Models\User`.
 
-```bash
-php artisan datatables:make Invoice --module=billing --model-namespace='Modules\Billing\Models'
-```
+A class that doesn't exist yet is expected in the module, because some generators create it later.
+
+Names of views in `view('...')` are changed too, if the module has the view.
+
+> [!NOTE]
+> Lines that a generator adds to files of your app are not changed. For example, `backpack:crud` adds a route to `routes/backpack/custom.php` that looks for the controller in `App\Http\Controllers\Admin`. Change the controller in that line to `'\Modules\Billing\Http\Controllers\Admin\InvoiceCrudController'`.
 
 ### Commands that are not generators
 
@@ -105,6 +110,10 @@ To get an exception instead, turn on strict mode:
 ```php
 ModularCommand::strict()->register('make:data');
 ```
+
+### Read-only servers
+
+The package writes the modified commands to `storage/framework/cache/modular-commands`. If it can't write there, all commands still work, but without `--module`. In the `local` environment, a warning is logged. In strict mode, you get an exception.
 
 ## Tested packages
 

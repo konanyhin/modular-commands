@@ -5,8 +5,12 @@ declare(strict_types=1);
 namespace Konanyhin\ModularCommands\Concerns;
 
 use Illuminate\Console\GeneratorCommand;
+use Illuminate\Support\Str;
+use Illuminate\Support\Stringable;
 use InterNACHI\Modular\Support\ModuleConfig;
 use InterNACHI\Modularize\ModularizeGeneratorCommand;
+use Konanyhin\ModularCommands\ModuleReferences;
+use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Command\Command;
 
 /**
@@ -25,25 +29,16 @@ trait ModularizeVendorGenerator
      */
     public function call($command, array $arguments = [])
     {
-        $module = $this->option('module');
+        return parent::call(...$this->withModule($command, $arguments));
+    }
 
-        if (! is_string($module) || $module === '') {
-            return parent::call($command, $arguments);
-        }
-
-        $target = $this->resolveCommand($command);
-
-        if ($target->getDefinition()->hasOption('module')) {
-            $arguments['--module'] = $module;
-        } elseif ($target instanceof GeneratorCommand) {
-            $this->components->warn(sprintf(
-                '[%s] does not support --module, so its files are not generated in the [%s] module.',
-                $target->getName(),
-                $module,
-            ));
-        }
-
-        return parent::call($command, $arguments);
+    /**
+     * @param  Command|string  $command
+     * @param  array<string, mixed>  $arguments
+     */
+    public function callSilent($command, array $arguments = [])
+    {
+        return parent::callSilent(...$this->withModule($command, $arguments));
     }
 
     /**
@@ -87,17 +82,22 @@ trait ModularizeVendorGenerator
     {
         $class = parent::buildClass($name);
         $module = $this->module();
-        $view = $this->generatedView();
 
-        if (! $module instanceof ModuleConfig || $view === null) {
+        if (! $module instanceof ModuleConfig) {
             return $class;
         }
 
-        return str_replace(
-            ["'{$view}'", "\"{$view}\""],
-            ["'{$module->name}::{$view}'", "\"{$module->name}::{$view}\""],
-            $class,
-        );
+        $view = $this->generatedView();
+
+        if ($view !== null) {
+            $class = str_replace(
+                ["'{$view}'", "\"{$view}\""],
+                ["'{$module->name}::{$view}'", "\"{$module->name}::{$view}\""],
+                $class,
+            );
+        }
+
+        return (new ModuleReferences($module, $this->laravel->getNamespace(), $this->laravel->path()))->rewrite($class);
     }
 
     /**
@@ -117,6 +117,83 @@ trait ModularizeVendorGenerator
     }
 
     /**
+     * Laravel names the test after the path of the class inside app/, so give it that path.
+     *
+     * @param  string  $path
+     */
+    protected function handleTestCreation($path): bool
+    {
+        $module = $this->module();
+
+        if ($module instanceof ModuleConfig) {
+            $path = Str::replaceStart(
+                $this->asDirectory((string) $module->namespaces->keys()->first()),
+                $this->asDirectory($this->laravel->path()),
+                str_replace('\\', '/', $path),
+            );
+        }
+
+        return parent::handleTestCreation($path);
+    }
+
+    /**
+     * Adds --module to a command that is called from this one.
+     *
+     * @param  array<string, mixed>  $arguments
+     * @return array{Command|string, array<string, mixed>}
+     */
+    private function withModule(Command|string $command, array $arguments): array
+    {
+        $module = $this->option('module');
+
+        if (! is_string($module) || $module === '') {
+            return [$command, $arguments];
+        }
+
+        $target = $this->resolveCommand($command);
+
+        if (! $target->getDefinition()->hasOption('module')) {
+            // A command that is called by its class may be registered by name with a --module option.
+            $registered = $this->findRegistered($target);
+
+            if (! $registered instanceof Command) {
+                $this->warnAboutIgnoredModule($target, $module);
+
+                return [$command, $arguments];
+            }
+
+            $command = $registered;
+        }
+
+        return [$command, [...$arguments, '--module' => $module]];
+    }
+
+    private function findRegistered(Command $command): ?Command
+    {
+        $application = $this->getApplication();
+        $name = (string) $command->getName();
+
+        if (! $application instanceof Application || ! $application->has($name)) {
+            return null;
+        }
+
+        $registered = $application->get($name);
+
+        return $registered->getDefinition()->hasOption('module') ? $registered : null;
+    }
+
+    private function warnAboutIgnoredModule(Command $command, string $module): void
+    {
+        if ($command instanceof GeneratorCommand) {
+            $this->components->warn(sprintf(
+                '[%s] does not support --module, so its files are not generated in the [%s] module.',
+                $command->getName(),
+                $module,
+            ));
+        }
+    }
+
+    /**
      * Generators that also create a view name it in getView(), like Laravel's make:component.
      */
     private function generatedView(): ?string
@@ -128,9 +205,12 @@ trait ModularizeVendorGenerator
 
     /**
      * Vendor getPath() implementations expect a class in their own root namespace, so give them one.
+     * Some vendors pass a Stringable, and return one as the path.
      */
-    private function toApplicationClass(string $name, ModuleConfig $module): string
+    private function toApplicationClass(string|Stringable $name, ModuleConfig $module): string
     {
+        $name = (string) $name;
+
         if (! str_starts_with($name, $module->namespace())) {
             return $name;
         }
@@ -146,9 +226,9 @@ trait ModularizeVendorGenerator
         return str_starts_with($relative, $rootNamespace) ? $relative : $rootNamespace.$relative;
     }
 
-    private function moveIntoModule(string $path, ModuleConfig $module): string
+    private function moveIntoModule(string|Stringable $path, ModuleConfig $module): string
     {
-        $path = str_replace('\\', '/', $path);
+        $path = str_replace('\\', '/', (string) $path);
         $basePath = $this->asDirectory($this->laravel->basePath());
 
         // Some vendors return a path relative to the project root.

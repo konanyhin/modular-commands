@@ -1,0 +1,25 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{ namespace }};
+
+use App\Http\Requests\TicketRequest;
+use App\Models\{Comment, Label};
+
+/**
+ * @see App\Models\Ticket
+ */
+class {{ class }}
+{
+    public string $model = \App\Models\Ticket::class;
+
+    public string $request = TicketRequest::class;
+
+    public string $text = 'App\Models\Ticket';
+
+    public function show(): mixed
+    {
+        return view('admin.ticket');
+    }
+}
