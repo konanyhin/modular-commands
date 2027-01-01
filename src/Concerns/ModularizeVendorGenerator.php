@@ -8,6 +8,7 @@ use Illuminate\Console\GeneratorCommand;
 use Illuminate\Support\Str;
 use Illuminate\Support\Stringable;
 use InterNACHI\Modular\Support\ModuleConfig;
+use InterNACHI\Modular\Support\ModuleRegistry;
 use InterNACHI\Modularize\ModularizeGeneratorCommand;
 use Konanyhin\ModularCommands\ModuleReferences;
 use Symfony\Component\Console\Application;
@@ -21,7 +22,9 @@ use Symfony\Component\Console\Command\Command;
  */
 trait ModularizeVendorGenerator
 {
-    use ModularizeGeneratorCommand;
+    use ModularizeGeneratorCommand {
+        qualifyClass as private qualifyClassInModule;
+    }
 
     /**
      * @param  Command|string  $command
@@ -64,6 +67,18 @@ trait ModularizeVendorGenerator
     /**
      * @param  string  $name
      */
+    protected function qualifyClass($name)
+    {
+        /** @var string $class */
+        $class = $this->qualifyClassInModule($name);
+        $module = $this->module();
+
+        return $module instanceof ModuleConfig ? $this->references($module)->toModule($class) : $class;
+    }
+
+    /**
+     * @param  string  $name
+     */
     protected function getPath($name)
     {
         $module = $this->module();
@@ -97,7 +112,7 @@ trait ModularizeVendorGenerator
             );
         }
 
-        return (new ModuleReferences($module, $this->laravel->getNamespace(), $this->laravel->path()))->rewrite($class);
+        return $this->references($module)->rewrite($class);
     }
 
     /**
@@ -134,6 +149,16 @@ trait ModularizeVendorGenerator
         }
 
         return parent::handleTestCreation($path);
+    }
+
+    private function references(ModuleConfig $module): ModuleReferences
+    {
+        return new ModuleReferences(
+            $module,
+            $this->laravel->make(ModuleRegistry::class),
+            $this->laravel->getNamespace(),
+            $this->laravel->path(),
+        );
     }
 
     /**

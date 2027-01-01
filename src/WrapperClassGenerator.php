@@ -66,9 +66,15 @@ final readonly class WrapperClassGenerator
             default => ModularizeVendorCommand::class,
         };
 
-        $fileName = $reflection->getFileName();
-        $mtime = $fileName !== false && file_exists($fileName) ? (string) filemtime($fileName) : '';
-        $hash = substr(hash('sha256', $commandClass.'|'.$traitClass.'|'.$mtime.'|'.$this->fingerprint($traitClass)), 0, 16);
+        // The copy of a final class holds the path of its file, which changes when every release has its own folder.
+        $path = $reflection->isFinal() ? (string) $reflection->getFileName() : '';
+        $hash = substr(hash('sha256', implode('|', [
+            $commandClass,
+            $path,
+            $traitClass,
+            $this->modificationTimes($commandClass),
+            $this->fingerprint($traitClass),
+        ])), 0, 16);
 
         $shortClass = 'Modularized_'.$hash;
         /** @var class-string<Command> $wrapperClass */
@@ -91,6 +97,23 @@ final readonly class WrapperClassGenerator
         require_once $filePath;
 
         return $wrapperClass;
+    }
+
+    /**
+     * A wrapper must fit the methods that its command inherits, also those from another package.
+     *
+     * @param  class-string  $commandClass
+     */
+    private function modificationTimes(string $commandClass): string
+    {
+        $classes = [$commandClass, ...array_values(class_parents($commandClass)), ...array_values(class_uses_recursive($commandClass))];
+
+        return implode('|', array_map(static function (string $class): string {
+            /** @var class-string $class */
+            $file = (new ReflectionClass($class))->getFileName();
+
+            return $file !== false && is_file($file) ? (string) filemtime($file) : '';
+        }, $classes));
     }
 
     /**
