@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Konanyhin\ModularCommands;
 
 use InterNACHI\Modular\Support\ModuleConfig;
+use InterNACHI\Modular\Support\ModuleRegistry;
 use PhpToken;
 
 /**
@@ -16,9 +17,21 @@ final readonly class ModuleReferences
 {
     public function __construct(
         private ModuleConfig $module,
+        private ModuleRegistry $modules,
         private string $appNamespace,
         private string $appPath,
     ) {}
+
+    /**
+     * App\Models\Ticket becomes Modules\Billing\Models\Ticket. Other names stay as they are, also those of a module
+     * whose namespace is inside that of the app, such as App\Modules\Billing.
+     */
+    public function toModule(string $class): string
+    {
+        return $this->isAppClass($class)
+            ? $this->module->qualify(substr($class, strlen($this->appNamespace)))
+            : $class;
+    }
 
     public function rewrite(string $code): string
     {
@@ -59,19 +72,24 @@ final readonly class ModuleReferences
     {
         $class = ltrim($name, '\\');
 
-        if (! str_starts_with($class, $this->appNamespace)) {
+        if (! $this->isAppClass($class)) {
             return $name;
         }
 
-        $relative = substr($class, strlen($this->appNamespace));
-        $file = '/'.str_replace('\\', '/', $relative).'.php';
+        $file = '/'.str_replace('\\', '/', substr($class, strlen($this->appNamespace))).'.php';
         $modulePath = rtrim((string) $this->module->namespaces->keys()->first(), '/');
 
         if (! is_file($modulePath.$file) && is_file($this->appPath.$file)) {
             return $name;
         }
 
-        return ($name === $class ? '' : '\\').$this->module->qualify($relative);
+        return ($name === $class ? '' : '\\').$this->toModule($class);
+    }
+
+    private function isAppClass(string $class): bool
+    {
+        return str_starts_with($class, $this->appNamespace)
+            && $this->modules->modules()->doesntContain(static fn (ModuleConfig $module): bool => str_starts_with($class, $module->namespace()));
     }
 
     private function viewName(string $quoted): string

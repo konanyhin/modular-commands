@@ -101,3 +101,17 @@ it('changes nothing without --module', function (): void {
         ->toContain('$model = \\App\\Models\\Ticket::class;')
         ->toContain("view('admin.ticket')");
 });
+
+it('keeps the classes of modules when their namespace is inside that of the app', function (): void {
+    // Arrange
+    $this->createTestModule('orders', 'App\\Modules\\Orders\\');
+    $this->createTestModule('billing', 'App\\Modules\\Billing\\');
+
+    // Act
+    $class = ($this->generate)();
+
+    // Assert
+    expect($class)->toContain('use App\\Modules\\Billing\\Events\\InvoicePaid;')
+        ->toContain('use App\\Modules\\Orders\\Events\\OrderPlaced;')
+        ->toContain('use App\\Modules\\Billing\\Http\\Requests\\TicketRequest;');
+});

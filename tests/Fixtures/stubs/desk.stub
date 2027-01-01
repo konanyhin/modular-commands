@@ -6,6 +6,8 @@ namespace {{ namespace }};
 
 use App\Http\Requests\TicketRequest;
 use App\Models\{Comment, Label};
+use App\Modules\Billing\Events\InvoicePaid;
+use App\Modules\Orders\Events\OrderPlaced;
 
 /**
  * @see App\Models\Ticket

@@ -59,3 +59,27 @@ it('keeps a class outside the module namespace in its own namespace', function (
     // Assert
     expect(file_get_contents($modulePath.'/tests/Probes/Payment.php'))->toContain('namespace Tests\\Probes;');
 });
+
+it('changes the full name of an app class to the namespace of the module', function (string $namespace): void {
+    // Arrange
+    $modulePath = $this->createTestModule('billing', $namespace);
+    ModularCommand::register('make:widget');
+
+    // Act
+    $this->artisan('make:widget', ['name' => 'App\\Models\\Role', '--module' => 'billing'])->assertSuccessful();
+
+    // Assert
+    expect(file_get_contents($modulePath.'/src/Models/Role.php'))->toContain("namespace {$namespace}Models;");
+})->with(['Modules\\Billing\\', 'App\\Modules\\Billing\\']);
+
+it('keeps the full name of a class of the module', function (string $namespace): void {
+    // Arrange
+    $modulePath = $this->createTestModule('billing', $namespace);
+    ModularCommand::register('make:widget');
+
+    // Act
+    $this->artisan('make:widget', ['name' => $namespace.'Models\\Role', '--module' => 'billing'])->assertSuccessful();
+
+    // Assert
+    expect(file_get_contents($modulePath.'/src/Models/Role.php'))->toContain("namespace {$namespace}Models;");
+})->with(['Modules\\Billing\\', 'App\\Modules\\Billing\\']);
