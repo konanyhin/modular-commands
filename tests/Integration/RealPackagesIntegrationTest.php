@@ -74,6 +74,20 @@ it('modularizes spatie/laravel-settings make:setting with --module option', func
     expect($command->getDefinition()->hasOption('module'))->toBeTrue();
 });
 
+it('warns that spatie/laravel-settings make:setting ignores --module', function (): void {
+    // Arrange
+    $this->createTestModule('billing', 'Modules\\Billing\\');
+    $this->trackPathForCleanup($this->app->path('Settings'));
+    ModularCommand::register('make:setting');
+
+    // Act
+    $pending = $this->artisan('make:setting', ['name' => 'InvoiceSettings', '--group' => 'billing', '--module' => 'billing']);
+
+    // Assert
+    $pending->expectsOutputToContain('[make:setting] does not support --module, so the option had no effect.')
+        ->assertSuccessful();
+});
+
 // 5. spatie/laravel-permission (plain Command, not GeneratorCommand)
 it('modularizes spatie/laravel-permission permission:create-role with --module option', function (): void {
     // Arrange

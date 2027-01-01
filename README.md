@@ -76,7 +76,13 @@ Some generators run another one, for example to create a test as well. Register 
 
 ### Commands that are not generators
 
-Files are redirected only for commands that extend Laravel's `GeneratorCommand`. Any other command accepts `--module` and gets the `module()` method of [`internachi/modularize`](https://github.com/InterNACHI/modularize#usage), but the option has no effect unless the command uses it.
+Files are redirected only for commands that extend Laravel's `GeneratorCommand`. Any other command accepts `--module` and gets the `module()` method of [`internachi/modularize`](https://github.com/InterNACHI/modularize#usage), but the option has no effect unless the command uses it. If the command ignores it, you get a warning:
+
+```text
+WARN  [make:setting] does not support --module, so the option had no effect.
+```
+
+Files that the command created are then in the app, not in the module.
 
 ### Missing commands
 
@@ -113,7 +119,7 @@ The integration tests run against these packages. Other generators work the same
 | `wendelladriel/laravel-validated-dto` | `make:dto` |
 | `worksome/request-factories` | `make:request-factory` |
 
-`make:setting` from `spatie/laravel-settings` and `permission:create-role` from `spatie/laravel-permission` are tested too. They are not generators, so they only accept the option.
+`make:setting` from `spatie/laravel-settings` and `permission:create-role` from `spatie/laravel-permission` are tested too. They are not generators, so they accept the option but ignore it, with a warning.
 
 ## How it works
 

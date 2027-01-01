@@ -7,7 +7,7 @@ namespace Konanyhin\ModularCommands;
 use Illuminate\Console\Command;
 use Illuminate\Console\GeneratorCommand;
 use Illuminate\Filesystem\Filesystem;
-use InterNACHI\Modularize\Modularize;
+use Konanyhin\ModularCommands\Concerns\ModularizeVendorCommand;
 use Konanyhin\ModularCommands\Concerns\ModularizeVendorGenerator;
 use Konanyhin\ModularCommands\Exceptions\CommandCannotBeModularizedException;
 use ReflectionAttribute;
@@ -57,7 +57,7 @@ final readonly class WrapperClassGenerator
 
         $traitClass = $reflection->isSubclassOf(GeneratorCommand::class)
             ? ModularizeVendorGenerator::class
-            : Modularize::class;
+            : ModularizeVendorCommand::class;
 
         $fileName = $reflection->getFileName();
         $mtime = $fileName !== false && file_exists($fileName) ? (string) filemtime($fileName) : '';

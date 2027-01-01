@@ -37,3 +37,37 @@ it('passes --module value and exposes module() resolution on a plain vendor comm
     $moduleMethod = new ReflectionMethod($command, 'module');
     expect($moduleMethod->getReturnType()?->getName())->toBe(ModuleConfig::class);
 });
+
+it('warns when a plain vendor command ignores --module', function (): void {
+    // Arrange
+    ModularCommand::register('vendor:final');
+
+    // Act
+    $pending = $this->artisan('vendor:final', ['--module' => 'billing']);
+
+    // Assert
+    $pending->expectsOutputToContain('[vendor:final] does not support --module, so the option had no effect.')
+        ->assertSuccessful();
+});
+
+it('does not warn when a plain vendor command uses --module', function (): void {
+    // Arrange
+    ModularCommand::register('vendor:greet');
+
+    // Act
+    $pending = $this->artisan('vendor:greet', ['name' => 'World', '--module' => 'billing']);
+
+    // Assert
+    $pending->doesntExpectOutputToContain('does not support --module')->assertSuccessful();
+});
+
+it('does not warn when a plain vendor command runs without --module', function (): void {
+    // Arrange
+    ModularCommand::register('vendor:final');
+
+    // Act
+    $pending = $this->artisan('vendor:final');
+
+    // Assert
+    $pending->doesntExpectOutputToContain('does not support --module')->assertSuccessful();
+});
