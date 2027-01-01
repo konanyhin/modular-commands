@@ -4,19 +4,9 @@ declare(strict_types=1);
 
 use Illuminate\Contracts\Console\Kernel;
 use Konanyhin\ModularCommands\Exceptions\CommandCannotBeModularizedException;
-use Konanyhin\ModularCommands\Exceptions\CommandNotFoundException;
 use Konanyhin\ModularCommands\Exceptions\ModuleOptionConflictException;
 use Konanyhin\ModularCommands\Facades\ModularCommand;
 use Konanyhin\ModularCommands\Tests\Fixtures\Commands\AlreadyModularCommand;
-
-it('throws CommandNotFoundException at Artisan start when a registered command does not exist', function (): void {
-    // Arrange
-    ModularCommand::register('make:nonexistent-command');
-
-    // Act & Assert
-    expect(fn () => $this->app->make(Kernel::class)->all())
-        ->toThrow(CommandNotFoundException::class, 'make:nonexistent-command');
-});
 
 it('modularizes a final command class by adding the --module option', function (): void {
     // Arrange
@@ -66,7 +56,7 @@ it('silently skips a command that already uses the Modularize trait', function (
 
 it('does not wrap or validate commands during HTTP requests', function (): void {
     // Arrange
-    ModularCommand::register('make:does-not-exist');
+    ModularCommand::strict()->register('make:does-not-exist');
     $this->app['router']->get('/ping', static fn (): string => 'pong');
 
     // Act

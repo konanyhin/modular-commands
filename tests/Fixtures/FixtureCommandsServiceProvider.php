@@ -12,6 +12,7 @@ use Konanyhin\ModularCommands\Tests\Fixtures\Commands\MakeFinalWidgetCommand;
 use Konanyhin\ModularCommands\Tests\Fixtures\Commands\MakeGadgetCommand;
 use Konanyhin\ModularCommands\Tests\Fixtures\Commands\MakeInjectedWidgetCommand;
 use Konanyhin\ModularCommands\Tests\Fixtures\Commands\MakeLazyWidgetCommand;
+use Konanyhin\ModularCommands\Tests\Fixtures\Commands\MakeProbeCommand;
 use Konanyhin\ModularCommands\Tests\Fixtures\Commands\MakeWidgetCommand;
 use Konanyhin\ModularCommands\Tests\Fixtures\Commands\PlainVendorCommand;
 use Konanyhin\ModularCommands\Tests\Fixtures\Commands\RawSymfonyCommand;
@@ -25,6 +26,7 @@ final class FixtureCommandsServiceProvider extends ServiceProvider
             MakeFinalWidgetCommand::class,
             MakeGadgetCommand::class,
             MakeLazyWidgetCommand::class,
+            MakeProbeCommand::class,
             MakeInjectedWidgetCommand::class,
             PlainVendorCommand::class,
             FinalVendorCommand::class,

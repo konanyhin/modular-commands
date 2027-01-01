@@ -8,7 +8,7 @@ use Illuminate\Console\Command;
 use Illuminate\Console\GeneratorCommand;
 use Illuminate\Filesystem\Filesystem;
 use InterNACHI\Modularize\Modularize;
-use InterNACHI\Modularize\ModularizeGeneratorCommand;
+use Konanyhin\ModularCommands\Concerns\ModularizeVendorGenerator;
 use Konanyhin\ModularCommands\Exceptions\CommandCannotBeModularizedException;
 use ReflectionAttribute;
 use ReflectionClass;
@@ -56,7 +56,7 @@ final readonly class WrapperClassGenerator
         }
 
         $traitClass = $reflection->isSubclassOf(GeneratorCommand::class)
-            ? ModularizeGeneratorCommand::class
+            ? ModularizeVendorGenerator::class
             : Modularize::class;
 
         $fileName = $reflection->getFileName();

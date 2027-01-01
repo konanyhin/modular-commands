@@ -168,3 +168,54 @@ it('modularizes a final vendor generator command with __DIR__ stub resolution an
         ->and(file_get_contents($expectedPath))->toContain('namespace Modules\\Billing\\FinalWidgets;')
         ->and(file_get_contents($expectedPath))->toContain('final class InvoiceFinalWidget');
 });
+
+it('runs a nested generator without --module and warns when it is not modular', function (): void {
+    // Arrange
+    $modulePath = $this->createTestModule('billing', 'Modules\\Billing\\');
+    $this->trackPathForCleanup($this->app->path('Widgets'));
+    ModularCommand::register('make:gadget');
+
+    // Act
+    $this->artisan('make:gadget', [
+        'name' => 'Checkout',
+        '--with-widget' => true,
+        '--module' => 'billing',
+    ])
+        ->expectsOutputToContain('[make:widget] does not support --module')
+        ->assertSuccessful();
+
+    // Assert
+    expect($modulePath.'/src/Gadgets/Checkout.php')->toBeFile()
+        ->and($this->app->path('Widgets/CheckoutWidget.php'))->toBeFile();
+});
+
+it('does not warn about a nested non-modular generator when --module is omitted', function (): void {
+    // Arrange
+    $this->trackPathForCleanup($this->app->path('Gadgets'));
+    $this->trackPathForCleanup($this->app->path('Widgets'));
+    ModularCommand::register('make:gadget');
+
+    // Act
+    $this->artisan('make:gadget', ['name' => 'Checkout', '--with-widget' => true])
+        ->doesntExpectOutputToContain('does not support --module')
+        ->assertSuccessful();
+
+    // Assert
+    expect($this->app->path('Widgets/CheckoutWidget.php'))->toBeFile();
+});
+
+it('accepts a fully qualified module class name', function (): void {
+    // Arrange
+    $modulePath = $this->createTestModule('billing', 'Modules\\Billing\\');
+    ModularCommand::register('make:widget');
+
+    // Act
+    $this->artisan('make:widget', [
+        'name' => 'Modules\\Billing\\Custom\\Panel',
+        '--module' => 'billing',
+    ])->assertSuccessful();
+
+    // Assert
+    expect($modulePath.'/src/Custom/Panel.php')->toBeFile()
+        ->and(file_get_contents($modulePath.'/src/Custom/Panel.php'))->toContain('namespace Modules\\Billing\\Custom;');
+});

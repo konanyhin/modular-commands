@@ -11,6 +11,8 @@ final class ModularCommandRegistry
     /** @var array<string, true> */
     private array $commands = [];
 
+    private bool $strict = false;
+
     /**
      * @param  string|array<int, string>  $commands
      */
@@ -29,6 +31,21 @@ final class ModularCommandRegistry
         }
 
         return $this;
+    }
+
+    /**
+     * In strict mode a registered command that does not exist throws instead of being skipped.
+     */
+    public function strict(bool $strict = true): self
+    {
+        $this->strict = $strict;
+
+        return $this;
+    }
+
+    public function isStrict(): bool
+    {
+        return $this->strict;
     }
 
     /**
