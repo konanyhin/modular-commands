@@ -17,6 +17,7 @@ use Konanyhin\ModularCommands\Tests\Fixtures\Commands\PlainVendorCommand;
 use Konanyhin\ModularCommands\Tests\Fixtures\Commands\RawSymfonyCommand;
 use Konanyhin\ModularCommands\WrapperClassGenerator;
 use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Process\Process;
 
 it('generates a subclass using ModularizeGeneratorCommand for a GeneratorCommand', function (): void {
     // Arrange
@@ -161,4 +162,60 @@ it('does not load a wrapper that version 0.1.0 of this package cached', function
 
     // Assert
     expect(is_subclass_of($wrapperClass, MakeBadgeCommand::class))->toBeTrue();
+});
+
+it('generates a new wrapper when a parent class or trait of the command changes', function (string $changed): void {
+    // Arrange
+    $files = new Filesystem;
+    $directory = sys_get_temp_dir().'/modular-commands-'.bin2hex(random_bytes(6));
+    $this->trackPathForCleanup($directory);
+    $files->ensureDirectoryExists($directory);
+    $id = 'Changed'.bin2hex(random_bytes(6));
+    $sources = [
+        'Trait' => "trait {$id}Trait {}",
+        'Parent' => "abstract class {$id}Parent extends Illuminate\\Console\\Command { use {$id}Trait; }",
+        'Command' => "class {$id}Command extends {$id}Parent { protected \$name = 'vendor:changed'; }",
+    ];
+
+    foreach ($sources as $name => $source) {
+        $files->put("{$directory}/{$name}.php", '<?php '.$source);
+        require "{$directory}/{$name}.php";
+    }
+
+    $generator = new WrapperClassGenerator($files, $directory.'/cache');
+    $before = $generator->generate($id.'Command');
+
+    // Act
+    touch("{$directory}/{$changed}.php", time() + 60);
+    clearstatcache();
+
+    // Assert
+    expect($generator->generate($id.'Command'))->not->toBe($before);
+})->with(['Trait', 'Parent', 'Command']);
+
+it('copies a final command again when the app runs from another folder', function (): void {
+    // Arrange
+    $files = new Filesystem;
+    $root = sys_get_temp_dir().'/modular-commands-'.bin2hex(random_bytes(6));
+    $this->trackPathForCleanup($root);
+    $run = <<<'PHP'
+        require $argv[1];
+        require $argv[2].'/ReleasedCommand.php';
+        $generator = new Konanyhin\ModularCommands\WrapperClassGenerator(new Illuminate\Filesystem\Filesystem, $argv[3]);
+        echo (new ($generator->generate('ReleasedCommand')))->directory();
+        PHP;
+    $directoryIn = function (string $release) use ($files, $root, $run): string {
+        $files->ensureDirectoryExists("{$root}/{$release}");
+        $files->put("{$root}/{$release}/ReleasedCommand.php", "<?php final class ReleasedCommand extends Illuminate\\Console\\Command { protected \$name = 'vendor:released'; public function directory(): string { return __DIR__; } }");
+        touch("{$root}/{$release}/ReleasedCommand.php", 1_700_000_000);
+
+        return (new Process([PHP_BINARY, '-r', $run, dirname(__DIR__, 2).'/vendor/autoload.php', "{$root}/{$release}", "{$root}/cache"]))->mustRun()->getOutput();
+    };
+    $directoryIn('release-1');
+
+    // Act
+    $directory = $directoryIn('release-2');
+
+    // Assert
+    expect($directory)->toBe($root.'/release-2');
 });
