@@ -8,6 +8,7 @@ use InterNACHI\Modularize\Modularize;
 use InterNACHI\Modularize\ModularizeGeneratorCommand;
 use Konanyhin\ModularCommands\Exceptions\CommandCannotBeModularizedException;
 use Konanyhin\ModularCommands\Tests\Fixtures\Commands\FinalVendorCommand;
+use Konanyhin\ModularCommands\Tests\Fixtures\Commands\MakeFinalWidgetCommand;
 use Konanyhin\ModularCommands\Tests\Fixtures\Commands\MakeLazyWidgetCommand;
 use Konanyhin\ModularCommands\Tests\Fixtures\Commands\MakeWidgetCommand;
 use Konanyhin\ModularCommands\Tests\Fixtures\Commands\PlainVendorCommand;
@@ -78,14 +79,45 @@ it('preserves Symfony AsCommand attribute on generated subclasses', function ():
         ->and($instance->description)->toBe('Create a lazy widget');
 });
 
-it('throws when generating a wrapper for a final command class', function (): void {
+it('clones and wraps a final plain command class with Modularize', function (): void {
+    // Arrange
+    $cacheDir = $this->app->storagePath('framework/cache/modular-commands');
+    $this->trackPathForCleanup($cacheDir);
+    $generator = new WrapperClassGenerator(new Filesystem, $cacheDir);
+
+    // Act
+    $wrapperClass = $generator->generate(FinalVendorCommand::class);
+
+    // Assert
+    expect(is_subclass_of($wrapperClass, Command::class))->toBeTrue()
+        ->and(class_uses_recursive($wrapperClass))->toContain(Modularize::class)
+        ->and(class_uses_recursive($wrapperClass))->not->toContain(ModularizeGeneratorCommand::class);
+});
+
+it('clones and wraps a final generator command with ModularizeGeneratorCommand and preserves __DIR__ stubs', function (): void {
+    // Arrange
+    $cacheDir = $this->app->storagePath('framework/cache/modular-commands');
+    $this->trackPathForCleanup($cacheDir);
+    $generator = new WrapperClassGenerator(new Filesystem, $cacheDir);
+
+    // Act
+    $wrapperClass = $generator->generate(MakeFinalWidgetCommand::class);
+
+    // Assert
+    expect(class_uses_recursive($wrapperClass))->toContain(ModularizeGeneratorCommand::class)
+        ->and((new ReflectionClass($wrapperClass))->isFinal())->toBeFalse();
+});
+
+it('throws when a final command class has no readable source file', function (): void {
     // Arrange
     $cacheDir = $this->app->storagePath('framework/cache/modular-commands');
     $generator = new WrapperClassGenerator(new Filesystem, $cacheDir);
+    $dynamicClass = 'DynamicFinalCommand_'.bin2hex(random_bytes(4));
+    eval("final class {$dynamicClass} extends \\Illuminate\\Console\\Command { protected \$signature = 'vendor:eval-final'; }");
 
     // Act & Assert
-    expect(fn (): string => $generator->generate(FinalVendorCommand::class))
-        ->toThrow(CommandCannotBeModularizedException::class, 'final');
+    expect(fn (): string => $generator->generate($dynamicClass))
+        ->toThrow(CommandCannotBeModularizedException::class, 'source file');
 });
 
 it('throws when generating a wrapper for an anonymous command class', function (): void {

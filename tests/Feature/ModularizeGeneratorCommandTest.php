@@ -150,3 +150,21 @@ it('preserves command description, aliases and existing options', function (): v
 
     expect(file_exists($modulePath.'/src/Widgets/AliasedWidget.php'))->toBeTrue();
 });
+
+it('modularizes a final vendor generator command with __DIR__ stub resolution and final methods', function (): void {
+    // Arrange
+    $modulePath = $this->createTestModule('billing', 'Modules\\Billing\\');
+    ModularCommand::register('make:final-widget');
+
+    // Act
+    $this->artisan('make:final-widget', [
+        'name' => 'InvoiceFinalWidget',
+        '--module' => 'billing',
+    ])->assertSuccessful();
+
+    // Assert
+    $expectedPath = $modulePath.'/src/FinalWidgets/InvoiceFinalWidget.php';
+    expect(file_exists($expectedPath))->toBeTrue()
+        ->and(file_get_contents($expectedPath))->toContain('namespace Modules\\Billing\\FinalWidgets;')
+        ->and(file_get_contents($expectedPath))->toContain('final class InvoiceFinalWidget');
+});
