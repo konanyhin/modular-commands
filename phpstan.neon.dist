@@ -5,5 +5,6 @@ parameters:
     level: max
     paths:
         - src
+        - tests/Fixtures/Commands/AnalysedModularCommand.php
         - tests/Fixtures/Commands/AnalysedModularGenerator.php
     tmpDir: build/phpstan
