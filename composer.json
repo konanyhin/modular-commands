@@ -64,8 +64,7 @@
     },
     "autoload-dev": {
         "psr-4": {
-            "Konanyhin\\ModularCommands\\Tests\\": "tests/",
-            "Workbench\\App\\": "workbench/app/"
+            "Konanyhin\\ModularCommands\\Tests\\": "tests/"
         }
     },
     "extra": {
@@ -76,7 +75,8 @@
         }
     },
     "scripts": {
-        "test": "@php vendor/bin/pest",
+        "post-autoload-dump": "@php vendor/bin/testbench package:discover --ansi",
+        "test": "@php vendor/bin/pest --testsuite=Unit,Feature",
         "test:coverage": "@php vendor/bin/pest --testsuite=Unit,Feature --coverage --min=90",
         "test:integration": "@php vendor/bin/pest --testsuite=Integration",
         "analyse": "@php vendor/bin/phpstan analyse --memory-limit=1G",
@@ -88,7 +88,8 @@
             "@format:check",
             "@refactor:check",
             "@analyse"
-        ]
+        ],
+        "boost": "@php vendor/bin/testbench boost:update --no-discover --no-interaction"
     },
     "config": {
         "sort-packages": true,

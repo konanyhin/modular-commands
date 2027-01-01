@@ -1,15 +1,17 @@
-# modular-commands — agent rules
+# modular-commands: agent rules
 
 Laravel package that makes third-party Artisan commands `internachi/modular` aware via `internachi/modularize`.
 
-## Non-negotiable workflow
+## Rules
+
 - **Never assume.** If anything is unclear, ask the maintainer before acting.
+- **Use the `maintaining-modular-packages` skill** before you change anything. It covers the workflow, and the files that every `modular-*` repository shares.
 - **Tests first.** Write Pest tests in Arrange / Act / Assert form for every edge case *before* implementing. Use the `tdd` skill.
 - **Coverage ≥ 90%** (`composer test:coverage`). `composer lint` (Pint, Rector, Larastan max) must pass.
-- **Conventional commits, always scoped**, e.g. `feat(registry): ...`, `test(wrapper): ...`, `ci(github): ...`.
+- **Conventional commits, always scoped**, e.g. `feat(registry): ...`, `test(plugin): ...`, `ci(github): ...`.
 - **Every change goes through a PR** with a scoped conventional title. The maintainer reviews and merges; never merge yourself, never push to `main`.
 - **No secrets or private data** in commits (tokens, emails, local paths, `.env`).
-- Follow Laravel package best practices (https://laravel.com/docs/packages): auto-discovered provider, facades over static state, container bindings, `declare(strict_types=1)`.
+- **This is a package, not an application.** Follow https://laravel.com/docs/packages: auto-discovered provider, container bindings over static state, `declare(strict_types=1)`. Where the Boost guidelines below say application, read package.
 
 ## Support matrix
 - PHP `^8.3`, Laravel `^12.0|^13.0`. New Laravel majors are added via PR once CI passes.
@@ -102,10 +104,78 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 - Prefer PHPDoc blocks over inline comments. Only add inline comments for exceptionally complex logic.
 - Use array shape type definitions in PHPDoc blocks.
 
-=== deployments rules ===
+=== tests rules ===
 
-# Deployment
+# Test Enforcement
 
-- Laravel can be deployed using [Laravel Cloud](https://cloud.laravel.com/), which is the fastest way to deploy and scale production Laravel applications.
+- Add or update tests for behavior and logic changes when a test provides meaningful regression coverage.
+- Pure copy, styling, and layout-only changes do not require new or updated tests.
+- When test coverage applies, run the affected tests and ensure they pass.
+- Test the changed behavior and its important failure modes, but do not add tests beyond them.
+- Read the `testing-best-practices` skill before writing tests.
+
+=== laravel/core rules ===
+
+# Do Things the Laravel Way
+
+- Use `php vendor/bin/testbench make:` commands to create new files (i.e. migrations, controllers, models, etc.). You can list available Artisan commands using `php vendor/bin/testbench list` and check their parameters with `php vendor/bin/testbench [command] --help`.
+- If you're creating a generic PHP class, use `php vendor/bin/testbench make:class`.
+- Pass `--no-interaction` to all Artisan commands to ensure they work without user input. You should also pass the correct `--options` to ensure correct behavior.
+
+### Model Creation
+
+- When creating new models, ask the user if they need any other things, using `php vendor/bin/testbench make:model --help` to check the available options.
+
+## APIs & Eloquent Resources
+
+- For APIs, default to using Eloquent API Resources and API versioning unless existing API routes do not, then you should follow existing application convention.
+
+## URL Generation
+
+- When generating links to other pages, prefer named routes and the `route()` function.
+
+## Testing
+
+- Faker: Use methods such as `$this->faker->word()` or `fake()->randomDigit()`. Follow existing conventions whether to use `$this->faker` or `fake()`.
+- When creating tests, make use of `php vendor/bin/testbench make:test [options] {name}` to create a feature test, and pass `--unit` to create a unit test. Most tests should be feature tests.
+
+=== laravel/v13 rules ===
+
+# Laravel 13
+
+- Use `search-docs` for version-specific Laravel documentation and code examples before changes that depend on Laravel APIs or behavior.
+- This project uses the streamlined Laravel 11+ structure: register middleware, exceptions, and routing in `bootstrap/app.php` and service providers in `bootstrap/providers.php`. There is no `app/Http/Kernel.php` or `app/Console/Kernel.php`, and commands in `app/Console/Commands/` auto-register.
+
+## Database
+
+- When modifying a column, the migration must include all of the attributes that were previously defined on the column. Otherwise, they will be dropped and lost.
+
+- Laravel allows limiting eagerly loaded records natively, without external packages: `$query->latest()->limit(10);`.
+
+### Models
+
+- Casts can and likely should be set in a `casts()` method on a model rather than the `$casts` property. Follow existing conventions from other models.
+
+=== pint/core rules ===
+
+# Laravel Pint Code Formatter
+
+- If you have modified any PHP files, you must run `vendor/bin/pint --dirty --format agent` before finalizing changes to ensure your code matches the project's expected style.
+- Do not run `vendor/bin/pint --test --format agent`, simply run `vendor/bin/pint --format agent` to fix any formatting issues.
+
+=== pest/core rules ===
+
+# Pest
+
+- This project uses Pest. Create tests with `php vendor/bin/testbench make:test --pest {name}`.
+- Do not include the test suite directory in `{name}`. Use `SomeFeatureTest`, not `Feature/SomeFeatureTest`.
+- Read the `testing-best-practices` skill for guidance on coverage, naming, structure, dependency isolation, and review.
+- Do not delete tests or test files without approval. They are part of the application.
+
+## Running Tests
+
+- Run the narrowest set of tests that covers the change. Pass a file path or `--filter=testName` to `php vendor/bin/testbench test --compact`.
+- Rerun a test after each change to it.
+- Run `vendor/bin/pest` to call the test runner directly. It accepts the same file path and `--filter=testName` arguments.
 
 </laravel-boost-guidelines>

@@ -69,9 +69,10 @@ ModularCommand::strict()->register('make:data');
 ## Testing
 
 ```bash
-composer test            # Pest
-composer test:coverage   # with a 90% minimum
-composer lint            # Pint, Rector, Larastan (max)
+composer test              # unit and feature tests
+composer test:coverage     # with a 90% minimum
+composer test:integration  # with 20 real packages
+composer lint              # Pint, Rector, Larastan (max)
 ```
 
 ## Contributing
