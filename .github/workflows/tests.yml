@@ -29,7 +29,7 @@ jobs:
             testbench: '11.*'
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: shivammathur/setup-php@v2
         with:
@@ -46,7 +46,7 @@ jobs:
         run: vendor/bin/pest --testsuite=Unit,Feature --coverage --min=90
 
   integration:
-    name: Integration (20 packages) - PHP ${{ matrix.php }} - Laravel ${{ matrix.laravel }}
+    name: Integration - PHP ${{ matrix.php }} - Laravel ${{ matrix.laravel }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -60,7 +60,7 @@ jobs:
             testbench: '11.*'
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: shivammathur/setup-php@v2
         with:
@@ -73,5 +73,7 @@ jobs:
           composer require "illuminate/console:${{ matrix.laravel }}" "illuminate/support:${{ matrix.laravel }}" "orchestra/testbench:${{ matrix.testbench }}" --no-interaction --no-update
           composer update --prefer-stable --prefer-dist --no-interaction --no-progress
 
-      - name: Run 20-package integration suite
+      - name: Run integration suite
         run: vendor/bin/pest --testsuite=Integration
+        env:
+          LARAVEL_VERSION: ${{ matrix.laravel }}

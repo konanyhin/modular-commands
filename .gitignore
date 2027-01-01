@@ -12,6 +12,8 @@ composer.lock
 .DS_Store
 .idea/
 .vscode/
-/workbench/storage/
-/workbench/bootstrap/cache/*
-!/workbench/bootstrap/cache/.gitkeep
+
+# Boost writes these when you select the editor. Skills and rules come from .agents and AGENTS.md.
+/.codex/
+/.cursor/
+/.gemini/
