@@ -124,6 +124,10 @@ final readonly class WrapperClassGenerator
         $readonly = $parentReflection->isReadOnly() ? 'readonly ' : '';
         [$aliases, $shims] = $this->renderCompatibilityShims($parentReflection, $traitClass);
 
+        if ($this->findsStubsFromItsOwnFile($parentReflection)) {
+            $shims[] = $this->renderStubPathMethod();
+        }
+
         if ($aliases === []) {
             $useStatement = "    use {$trait};";
         } else {
@@ -180,6 +184,32 @@ final readonly class WrapperClassGenerator
         }
 
         return [$aliases, $shims];
+    }
+
+    /**
+     * Commands of Filament look for their stubs next to the file of their class, which is the cache for a wrapper.
+     *
+     * @param  ReflectionClass<object>  $parentReflection
+     */
+    private function findsStubsFromItsOwnFile(ReflectionClass $parentReflection): bool
+    {
+        if (! $parentReflection->hasMethod('getDefaultStubPath')) {
+            return false;
+        }
+
+        $method = $parentReflection->getMethod('getDefaultStubPath');
+
+        return $method->isProtected() && $method->getNumberOfParameters() === 0;
+    }
+
+    private function renderStubPathMethod(): string
+    {
+        return <<<'PHP'
+                protected function getDefaultStubPath(): string
+                {
+                    return (fn (): string => $this->getDefaultStubPath())->call(\app(parent::class));
+                }
+            PHP;
     }
 
     private function needsCompatibilityShim(ReflectionMethod $parentMethod, ReflectionMethod $traitMethod): bool
