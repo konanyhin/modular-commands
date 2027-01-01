@@ -43,12 +43,10 @@ final readonly class FinalCommandCloner
 
         $filePath = rtrim($cacheDirectory, '/').'/'.$clonedShortClass.'.php';
 
-        $this->files->ensureDirectoryExists($cacheDirectory);
-
         if (! $this->files->exists($filePath)) {
             $source = $this->files->get($fileName);
             $rewritten = $this->rewriteSource($source, $reflection->getShortName(), $clonedShortClass, $fileName);
-            $this->files->replace($filePath, $rewritten);
+            (new ClassCache($this->files))->write($filePath, $rewritten);
         }
 
         require_once $filePath;

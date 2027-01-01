@@ -74,6 +74,8 @@ A module has the same layout as the app:
 
 Some generators run another one, for example to create a test as well. Register both to put all files in the module. If the second one has no `--module` option, it writes to the app and prints a warning.
 
+The `--test`, `--pest` and `--phpunit` options of a generator put the test in the module as well. A few generators write their test themselves, such as `lighthouse:query` of `nuwave/lighthouse`. That test stays in the app.
+
 ### Generators that also create a view
 
 The view goes to the module too, and the generated class refers to it as `billing::...`. This works for generators that name their view in a `getView()` method, like Laravel's own `make:component`. For others, such as `make:widget` of `arrilot/laravel-widgets`, the view stays in the app. The class still finds it there.
@@ -105,6 +107,10 @@ To get an exception instead, turn on strict mode:
 ```php
 ModularCommand::strict()->register('make:data');
 ```
+
+### Read-only servers
+
+The package writes the modified commands to `storage/framework/cache/modular-commands`. If it can't write there, all commands still work, but without `--module`. In the `local` environment, a warning is logged. In strict mode, you get an exception.
 
 ## Tested packages
 

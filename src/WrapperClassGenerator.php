@@ -7,8 +7,10 @@ namespace Konanyhin\ModularCommands;
 use Illuminate\Console\Command;
 use Illuminate\Console\GeneratorCommand;
 use Illuminate\Filesystem\Filesystem;
+use Illuminate\Foundation\Console\ViewMakeCommand;
 use Konanyhin\ModularCommands\Concerns\ModularizeVendorCommand;
 use Konanyhin\ModularCommands\Concerns\ModularizeVendorGenerator;
+use Konanyhin\ModularCommands\Concerns\ModularizeViewGenerator;
 use Konanyhin\ModularCommands\Exceptions\CommandCannotBeModularizedException;
 use ReflectionAttribute;
 use ReflectionClass;
@@ -29,6 +31,8 @@ final readonly class WrapperClassGenerator
         'Illuminate\\Console\\Attributes\\',
     ];
 
+    private ClassCache $cache;
+
     private FinalCommandCloner $cloner;
 
     public function __construct(
@@ -36,6 +40,7 @@ final readonly class WrapperClassGenerator
         private string $cacheDirectory,
         ?FinalCommandCloner $cloner = null,
     ) {
+        $this->cache = new ClassCache($files);
         $this->cloner = $cloner ?? new FinalCommandCloner($files);
     }
 
@@ -55,9 +60,11 @@ final readonly class WrapperClassGenerator
             throw CommandCannotBeModularizedException::notLaravelCommand($commandClass, $commandName);
         }
 
-        $traitClass = $reflection->isSubclassOf(GeneratorCommand::class)
-            ? ModularizeVendorGenerator::class
-            : ModularizeVendorCommand::class;
+        $traitClass = match (true) {
+            is_a($commandClass, ViewMakeCommand::class, true) => ModularizeViewGenerator::class,
+            $reflection->isSubclassOf(GeneratorCommand::class) => ModularizeVendorGenerator::class,
+            default => ModularizeVendorCommand::class,
+        };
 
         $fileName = $reflection->getFileName();
         $mtime = $fileName !== false && file_exists($fileName) ? (string) filemtime($fileName) : '';
@@ -77,11 +84,8 @@ final readonly class WrapperClassGenerator
 
         $filePath = rtrim($this->cacheDirectory, '/').'/'.$shortClass.'.php';
 
-        $this->files->ensureDirectoryExists($this->cacheDirectory);
-
         if (! $this->files->exists($filePath)) {
-            $code = $this->renderClass($shortClass, $parentReflection, $traitClass, $reflection);
-            $this->files->replace($filePath, $code);
+            $this->cache->write($filePath, $this->renderClass($shortClass, $parentReflection, $traitClass, $reflection));
         }
 
         require_once $filePath;
