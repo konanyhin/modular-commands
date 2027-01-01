@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Auth\User;
 use Konanyhin\ModularCommands\Facades\ModularCommand;
 
@@ -89,8 +90,7 @@ it('modularizes spatie/laravel-permission permission:create-role with --module o
 // 6. laravel/dusk
 it('modularizes laravel/dusk dusk:make', function (): void {
     // Arrange
-    $this->createTestModule('billing', 'Modules\\Billing\\');
-    $this->trackPathForCleanup($this->app->basePath('testsBrowser'));
+    $modulePath = $this->createTestModule('billing', 'Modules\\Billing\\');
     ModularCommand::register('dusk:make');
 
     // Act
@@ -100,23 +100,26 @@ it('modularizes laravel/dusk dusk:make', function (): void {
     ])->assertSuccessful();
 
     // Assert
-    $command = $this->app->make(Kernel::class)->all()['dusk:make'];
-    expect($command->getDefinition()->hasOption('module'))->toBeTrue()
-        ->and(file_get_contents($this->app->basePath('testsBrowser/CheckoutTest.php')))
-        ->toContain('namespace Modules\\Billing\\Browser;');
+    $expectedPath = $modulePath.'/tests/Browser/CheckoutTest.php';
+    expect(file_exists($expectedPath))->toBeTrue()
+        ->and(file_get_contents($expectedPath))->toContain('namespace Modules\\Billing\\Tests\\Browser;');
 });
 
 // 7. laravel/folio
-it('modularizes laravel/folio folio:page with --module option', function (): void {
+it('modularizes laravel/folio folio:page', function (): void {
     // Arrange
-    $this->createTestModule('billing', 'Modules\\Billing\\');
+    $modulePath = $this->createTestModule('billing', 'Modules\\Billing\\');
     ModularCommand::register('folio:page');
 
     // Act
-    $command = $this->app->make(Kernel::class)->all()['folio:page'];
+    $this->artisan('folio:page', [
+        'name' => 'invoices/index',
+        '--module' => 'billing',
+    ])->assertSuccessful();
 
     // Assert
-    expect($command->getDefinition()->hasOption('module'))->toBeTrue();
+    $expectedPath = $modulePath.'/resources/views/pages/invoices/index.blade.php';
+    expect(file_exists($expectedPath))->toBeTrue();
 });
 
 // 8. laravel/pennant
@@ -138,16 +141,21 @@ it('modularizes laravel/pennant pennant:feature', function (): void {
 });
 
 // 9. livewire/volt
-it('modularizes livewire/volt make:volt with --module option', function (): void {
+it('modularizes livewire/volt make:volt', function (): void {
     // Arrange
-    $this->createTestModule('billing', 'Modules\\Billing\\');
+    (new Filesystem)->ensureDirectoryExists($this->app->resourcePath('views/livewire'));
+    $modulePath = $this->createTestModule('billing', 'Modules\\Billing\\');
     ModularCommand::register('make:volt');
 
     // Act
-    $command = $this->app->make(Kernel::class)->all()['make:volt'];
+    $this->artisan('make:volt', [
+        'name' => 'invoice-list',
+        '--module' => 'billing',
+    ])->assertSuccessful();
 
     // Assert
-    expect($command->getDefinition()->hasOption('module'))->toBeTrue();
+    $expectedPath = $modulePath.'/resources/views/livewire/invoice-list.blade.php';
+    expect(file_exists($expectedPath))->toBeTrue();
 });
 
 // 10. laravel/mcp
@@ -314,20 +322,25 @@ it('modularizes rappasoft/laravel-livewire-tables make:datatable', function (): 
     // Assert
     $expectedPath = $modulePath.'/src/Livewire/InvoicesTable.php';
     expect(file_exists($expectedPath))->toBeTrue()
-        ->and(file_get_contents($expectedPath))->toContain('namespace Modules\\Billing;');
+        ->and(file_get_contents($expectedPath))->toContain('namespace Modules\\Billing\\Livewire;');
 });
 
 // 19. worksome/request-factories (real-world final command)
 it('modularizes worksome/request-factories make:request-factory even though it is declared final', function (): void {
     // Arrange
-    $this->createTestModule('billing', 'Modules\\Billing\\');
+    $modulePath = $this->createTestModule('billing', 'Modules\\Billing\\');
     ModularCommand::register('make:request-factory');
 
     // Act
-    $command = $this->app->make(Kernel::class)->all()['make:request-factory'];
+    $this->artisan('make:request-factory', [
+        'name' => 'InvoiceRequestFactory',
+        '--module' => 'billing',
+    ])->assertSuccessful();
 
     // Assert
-    expect($command->getDefinition()->hasOption('module'))->toBeTrue();
+    $expectedPath = $modulePath.'/tests/RequestFactories/InvoiceRequestFactory.php';
+    expect(file_exists($expectedPath))->toBeTrue()
+        ->and(file_get_contents($expectedPath))->toContain('namespace Modules\\Billing\\Tests\\RequestFactories;');
 });
 
 // 20. wendelladriel/laravel-validated-dto (real-world final command)
@@ -343,8 +356,8 @@ it('modularizes wendelladriel/laravel-validated-dto make:dto even though it is d
     ])->assertSuccessful();
 
     // Assert
-    $expectedPath = $modulePath.'/src/DTOsInvoiceDTO.php';
+    $expectedPath = $modulePath.'/src/DTOs/InvoiceDTO.php';
     expect(file_exists($expectedPath))->toBeTrue()
-        ->and(file_get_contents($expectedPath))->toContain('namespace Modules\\Billing;')
+        ->and(file_get_contents($expectedPath))->toContain('namespace Modules\\Billing\\DTOs;')
         ->and(file_get_contents($expectedPath))->toContain('class InvoiceDTO');
 });

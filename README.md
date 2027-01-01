@@ -32,8 +32,40 @@ public function boot(): void
 }
 ```
 
-- **Generator commands** (`Illuminate\Console\GeneratorCommand`) get `ModularizeGeneratorCommand`. Paths, namespaces and model qualification are rewritten to the module.
-- **Other commands** get `Modularize`, which adds the `--module` option and resolves the module.
+### What `--module` does
+
+- **Generator commands** (`Illuminate\Console\GeneratorCommand`) write into the module. The module mirrors the application layout, so namespaces and paths stay in step:
+
+  | Without `--module` | With `--module=billing` |
+  | --- | --- |
+  | `app/Data/UserData.php` | `app-modules/billing/src/Data/UserData.php` |
+  | `tests/Browser/LoginTest.php` | `app-modules/billing/tests/Browser/LoginTest.php` |
+  | `resources/views/pages/index.blade.php` | `app-modules/billing/resources/views/pages/index.blade.php` |
+
+- **Other commands** get the `--module` option and a `module()` method, as described in [`internachi/modularize`](https://github.com/InterNACHI/modularize#usage). The option changes nothing unless the command reads it.
+
+When a generator calls another generator that has no `--module` option, the nested one runs without it and prints a warning. Register both to generate everything in the module.
+
+`final` commands are supported by extending a cached, non-final copy of their source. Wrappers and copies live in `storage/framework/cache/modular-commands`.
+
+### Laravel's own generators
+
+`internachi/modular` covers most `make:*` commands. Register the remaining ones yourself:
+
+```php
+ModularCommand::register([
+    'make:class', 'make:enum', 'make:interface', 'make:trait',
+    'make:scope', 'make:job-middleware', 'make:view', 'make:config',
+]);
+```
+
+### Missing commands
+
+A registered command that does not exist is skipped, so a command from a dev dependency does not break Artisan after `composer install --no-dev`. In the `local` environment a warning is logged. To throw an exception instead, use strict mode:
+
+```php
+ModularCommand::strict()->register('make:data');
+```
 
 ## Testing
 

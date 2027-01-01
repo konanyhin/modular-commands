@@ -7,16 +7,17 @@ namespace Konanyhin\ModularCommands;
 use Closure;
 use Illuminate\Console\Application as Artisan;
 use Illuminate\Console\Command;
-use Illuminate\Contracts\Container\Container;
+use Illuminate\Contracts\Foundation\Application;
 use InterNACHI\Modularize\Modularize;
 use Konanyhin\ModularCommands\Exceptions\CommandNotFoundException;
 use Konanyhin\ModularCommands\Exceptions\ModuleOptionConflictException;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\Console\Command\Command as SymfonyCommand;
 
 final readonly class CommandModularizer
 {
     public function __construct(
-        private Container $app,
+        private Application $app,
         private ModularCommandRegistry $registry,
         private WrapperClassGenerator $generator,
     ) {}
@@ -41,7 +42,15 @@ final readonly class CommandModularizer
      */
     private function modularizeOne(Artisan $artisan, string $commandName, array &$commandMap): void
     {
-        [$original, $isLazy] = $this->resolveOriginal($artisan, $commandName, $commandMap);
+        $resolved = $this->resolveOriginal($artisan, $commandName, $commandMap);
+
+        if ($resolved === null) {
+            $this->handleMissingCommand($commandName);
+
+            return;
+        }
+
+        [$original, $isLazy] = $resolved;
 
         if ($this->isAlreadyModular($original::class)) {
             return;
@@ -65,9 +74,9 @@ final readonly class CommandModularizer
 
     /**
      * @param  array<string, class-string<SymfonyCommand>>  $commandMap
-     * @return array{0: SymfonyCommand, 1: bool}
+     * @return array{0: SymfonyCommand, 1: bool}|null
      */
-    private function resolveOriginal(Artisan $artisan, string $commandName, array $commandMap): array
+    private function resolveOriginal(Artisan $artisan, string $commandName, array $commandMap): ?array
     {
         if ($artisan->has($commandName)) {
             return [$artisan->get($commandName), false];
@@ -80,7 +89,24 @@ final readonly class CommandModularizer
             return [$command, true];
         }
 
-        throw CommandNotFoundException::forCommand($commandName);
+        return null;
+    }
+
+    /**
+     * A missing command is expected when its package is a dev dependency, so it must not break Artisan.
+     * Only the local environment logs it, because that is where a typo can be told apart and fixed.
+     */
+    private function handleMissingCommand(string $commandName): void
+    {
+        $exception = CommandNotFoundException::forCommand($commandName);
+
+        if ($this->registry->isStrict()) {
+            throw $exception;
+        }
+
+        if ($this->app->environment('local')) {
+            $this->app->make(LoggerInterface::class)->warning($exception->getMessage());
+        }
     }
 
     /**
