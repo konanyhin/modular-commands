@@ -1,6 +1,6 @@
 {
     "name": "konanyhin/modular-commands",
-    "description": "Turn any third-party Laravel console command into an internachi/modular aware command with a --module option.",
+    "description": "Add a --module option to any third-party Artisan command, for Laravel apps built with internachi/modular.",
     "keywords": [
         "laravel",
         "modular",

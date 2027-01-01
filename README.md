@@ -1,8 +1,23 @@
-# modular-commands
+# Modular Commands
 
-Make **any third-party Artisan command** aware of [`internachi/modular`](https://github.com/InterNACHI/modular) modules, without forking the vendor package.
+Add a `--module` option to any third-party Artisan command, for Laravel apps built with [`internachi/modular`](https://github.com/InterNACHI/modular).
 
-It wraps vendor commands with the traits from [`internachi/modularize`](https://github.com/InterNACHI/modularize). After wrapping, `php artisan make:data UserData --module=billing` writes `app-modules/billing/src/Data/UserData.php` with the module namespace.
+`internachi/modular` gives Laravel's own `make:*` commands a `--module` option. Commands from other packages don't have one, so their files end up in `app/`. Register such a command once:
+
+```php
+ModularCommand::register('make:data');
+```
+
+Now it can write into a module, with the right path and namespace:
+
+```bash
+php artisan make:data UserData --module=billing
+
+# app-modules/billing/src/Data/UserData.php
+# namespace Modules\Billing\Data;
+```
+
+You don't need to fork or change the other package. Without `--module`, the command works as before.
 
 ## Requirements
 
@@ -18,67 +33,112 @@ composer require konanyhin/modular-commands
 
 ## Usage
 
-Register the commands you want to modularize in a service provider:
+Register commands in the `boot()` method of a service provider, such as `AppServiceProvider`:
 
 ```php
 use Konanyhin\ModularCommands\Facades\ModularCommand;
 
 public function boot(): void
 {
-    ModularCommand::register('make:data');
-
-    // or several at once
-    ModularCommand::register(['make:data', 'make:view-model', 'make:action']);
+    ModularCommand::register(['make:data', 'make:action', 'make:export']);
 }
 ```
 
-### What `--module` does
+To check that it worked, look for `--module` in the help of the command:
 
-- **Generator commands** (`Illuminate\Console\GeneratorCommand`) write into the module. The module mirrors the application layout, so namespaces and paths stay in step:
-
-  | Without `--module` | With `--module=billing` |
-  | --- | --- |
-  | `app/Data/UserData.php` | `app-modules/billing/src/Data/UserData.php` |
-  | `tests/Browser/LoginTest.php` | `app-modules/billing/tests/Browser/LoginTest.php` |
-  | `resources/views/pages/index.blade.php` | `app-modules/billing/resources/views/pages/index.blade.php` |
-
-- **Other commands** get the `--module` option and a `module()` method, as described in [`internachi/modularize`](https://github.com/InterNACHI/modularize#usage). The option changes nothing unless the command reads it.
-
-When a generator calls another generator that has no `--module` option, the nested one runs without it and prints a warning. Register both to generate everything in the module.
-
-`final` commands are supported by extending a cached, non-final copy of their source. Wrappers and copies live in `storage/framework/cache/modular-commands`.
+```bash
+php artisan make:data --help
+```
 
 ### Laravel's own generators
 
-`internachi/modular` covers most `make:*` commands. Register the remaining ones with one call:
+A few of Laravel's generators are not covered by `internachi/modular`. Add them all with one call:
 
 ```php
-ModularCommand::registerLaravelDefaults()->register('make:data');
+ModularCommand::registerLaravelDefaults();
 ```
 
-This adds `make:class`, `make:config`, `make:enum`, `make:interface`, `make:job-middleware`, `make:scope`, `make:trait` and `make:view`. Those that your Laravel version does not have are ignored, also in strict mode.
+This registers `make:class`, `make:config`, `make:enum`, `make:interface`, `make:job-middleware`, `make:scope`, `make:trait` and `make:view`. Any that your Laravel version doesn't have are ignored.
+
+### Where files go
+
+A module has the same layout as the app:
+
+| Without `--module` | With `--module=billing` |
+| --- | --- |
+| `app/Data/UserData.php` | `app-modules/billing/src/Data/UserData.php` |
+| `tests/Browser/LoginTest.php` | `app-modules/billing/tests/Browser/LoginTest.php` |
+| `resources/views/pages/index.blade.php` | `app-modules/billing/resources/views/pages/index.blade.php` |
+
+### Generators that call other generators
+
+Some generators run another one, for example to create a test as well. Register both to put all files in the module. If the second one has no `--module` option, it writes to the app and prints a warning.
+
+### Commands that are not generators
+
+Files are redirected only for commands that extend Laravel's `GeneratorCommand`. Any other command accepts `--module` and gets the `module()` method of [`internachi/modularize`](https://github.com/InterNACHI/modularize#usage), but the option has no effect unless the command uses it.
 
 ### Missing commands
 
-A registered command that does not exist is skipped, so a command from a dev dependency does not break Artisan after `composer install --no-dev`. In the `local` environment a warning is logged. To throw an exception instead, use strict mode:
+A registered command that doesn't exist is skipped. This way, commands from dev dependencies don't break Artisan after `composer install --no-dev`. In the `local` environment, a warning is logged.
+
+To get an exception instead, turn on strict mode:
 
 ```php
 ModularCommand::strict()->register('make:data');
 ```
 
+## Tested packages
+
+The integration tests run against these packages. Other generators work the same way.
+
+| Package | Command |
+| --- | --- |
+| `inertiajs/inertia-laravel` | `inertia:middleware` |
+| `knuckleswtf/scribe` | `scribe:strategy` |
+| `laravel-json-api/laravel` | `jsonapi:authorizer` |
+| `laravel/dusk` | `dusk:make` |
+| `laravel/folio` | `folio:page` |
+| `laravel/mcp` | `make:mcp-tool` |
+| `laravel/pennant` | `pennant:feature` |
+| `livewire/volt` | `make:volt` |
+| `lorisleiva/laravel-actions` | `make:action` |
+| `maatwebsite/excel` | `make:export` |
+| `owen-it/laravel-auditing` | `auditing:audit-driver` |
+| `rappasoft/laravel-livewire-tables` | `make:datatable` |
+| `rebing/graphql-laravel` | `make:graphql:type` |
+| `spatie/laravel-data` | `make:data` |
+| `spatie/laravel-fractal` | `make:transformer` |
+| `spatie/laravel-view-models` | `make:view-model` |
+| `wendelladriel/laravel-validated-dto` | `make:dto` |
+| `worksome/request-factories` | `make:request-factory` |
+
+`make:setting` from `spatie/laravel-settings` and `permission:create-role` from `spatie/laravel-permission` are tested too. They are not generators, so they only accept the option.
+
+## How it works
+
+When Artisan starts, each registered command is replaced by a generated class that extends it and adds the traits of [`internachi/modularize`](https://github.com/InterNACHI/modularize). A `final` command can't be extended, so a non-final copy of it is used.
+
+The generated classes are stored in `storage/framework/cache/modular-commands`.
+
+## Related packages
+
+- [Modular Pest](https://github.com/konanyhin/modular-pest): run the tests of one module, and enforce module boundaries
+- [Modular Boot](https://github.com/konanyhin/modular-boot): load config, schedules and channels of modules, also when routes are cached
+
 ## Testing
 
 ```bash
-composer test              # unit and feature tests
-composer test:coverage     # with a 90% minimum
-composer test:integration  # with 20 real packages
-composer lint              # Pint, Rector, Larastan (max)
+composer test
+composer test:integration
 ```
+
+The integration tests run the commands of 20 real packages.
 
 ## Contributing
 
-All changes go through pull requests that use scoped [conventional commits](https://www.conventionalcommits.org/). Tests are written first. See [AGENTS.md](AGENTS.md).
+Thank you for considering contributing to Modular Commands! Please see [CONTRIBUTING](.github/CONTRIBUTING.md) for details.
 
 ## License
 
-MIT. See [LICENSE.md](LICENSE.md).
+Modular Commands is open-sourced software licensed under the [MIT license](LICENSE.md).
