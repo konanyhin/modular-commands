@@ -9,6 +9,7 @@ use Illuminate\Support\Str;
 use Illuminate\Support\Stringable;
 use InterNACHI\Modular\Support\ModuleConfig;
 use InterNACHI\Modularize\ModularizeGeneratorCommand;
+use Konanyhin\ModularCommands\ModuleReferences;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Command\Command;
 
@@ -81,17 +82,22 @@ trait ModularizeVendorGenerator
     {
         $class = parent::buildClass($name);
         $module = $this->module();
-        $view = $this->generatedView();
 
-        if (! $module instanceof ModuleConfig || $view === null) {
+        if (! $module instanceof ModuleConfig) {
             return $class;
         }
 
-        return str_replace(
-            ["'{$view}'", "\"{$view}\""],
-            ["'{$module->name}::{$view}'", "\"{$module->name}::{$view}\""],
-            $class,
-        );
+        $view = $this->generatedView();
+
+        if ($view !== null) {
+            $class = str_replace(
+                ["'{$view}'", "\"{$view}\""],
+                ["'{$module->name}::{$view}'", "\"{$module->name}::{$view}\""],
+                $class,
+            );
+        }
+
+        return (new ModuleReferences($module, $this->laravel->getNamespace(), $this->laravel->path()))->rewrite($class);
     }
 
     /**

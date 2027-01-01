@@ -11,6 +11,7 @@ use Konanyhin\ModularCommands\Tests\Fixtures\Commands\FinalUncachedCommand;
 use Konanyhin\ModularCommands\Tests\Fixtures\Commands\FinalVendorCommand;
 use Konanyhin\ModularCommands\Tests\Fixtures\Commands\MakeBadgeCommand;
 use Konanyhin\ModularCommands\Tests\Fixtures\Commands\MakeCardCommand;
+use Konanyhin\ModularCommands\Tests\Fixtures\Commands\MakeDeskCommand;
 use Konanyhin\ModularCommands\Tests\Fixtures\Commands\MakeFinalWidgetCommand;
 use Konanyhin\ModularCommands\Tests\Fixtures\Commands\MakeGadgetCommand;
 use Konanyhin\ModularCommands\Tests\Fixtures\Commands\MakeInjectedWidgetCommand;
@@ -32,6 +33,7 @@ final class FixtureCommandsServiceProvider extends ServiceProvider
             MakeWidgetCommand::class,
             MakeBadgeCommand::class,
             MakeCardCommand::class,
+            MakeDeskCommand::class,
             MakeFinalWidgetCommand::class,
             MakeGadgetCommand::class,
             MakeLazyWidgetCommand::class,
